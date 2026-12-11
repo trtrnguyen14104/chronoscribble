@@ -1,0 +1,2618 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specs.example.invalid/ai-notebook/v2/domain.schema.json",
+  "title": "AI Notebook domain contract v2",
+  "$ref": "#/$defs/GraphSnapshot",
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "minLength": 36,
+      "maxLength": 36,
+      "format": "uuid"
+    },
+    "Time": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "format": "date-time"
+    },
+    "Hash": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "Lang": {
+      "type": "string",
+      "enum": [
+        "vi",
+        "en"
+      ]
+    },
+    "LocalizedText": {
+      "type": "object",
+      "properties": {
+        "vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "Scope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "source"
+            },
+            "sourceId": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "kind",
+            "sourceId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "sources"
+            },
+            "sourceIds": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Id"
+              },
+              "minItems": 2,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "sourceIds"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "topic"
+            },
+            "topicId": {
+              "$ref": "#/$defs/Id"
+            },
+            "includeDescendants": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "topicId",
+            "includeDescendants"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "selection"
+            },
+            "conceptIds": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Id"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "relationIds": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Id"
+              },
+              "minItems": 0,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "conceptIds",
+            "relationIds"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Notebook": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "graphRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Time"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/Time"
+        },
+        "automation": {
+          "$ref": "#/$defs/Automation"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "graphRevision",
+        "revision",
+        "createdAt",
+        "updatedAt",
+        "automation"
+      ],
+      "additionalProperties": false
+    },
+    "Source": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "notebookId": {
+          "$ref": "#/$defs/Id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "pdf",
+            "markdown",
+            "text",
+            "url",
+            "image",
+            "agent"
+          ]
+        },
+        "addedBy": {
+          "type": "string",
+          "enum": [
+            "user",
+            "agent",
+            "extension"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "importing",
+            "processing",
+            "ready",
+            "needs_ocr",
+            "failed",
+            "deleting",
+            "deleted"
+          ]
+        },
+        "sourceLang": {
+          "type": "string",
+          "enum": [
+            "vi",
+            "en",
+            "mixed",
+            "unknown"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "format": "uri"
+        },
+        "activeRevisionId": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "addedAt": {
+          "$ref": "#/$defs/Time"
+        },
+        "analysis": {
+          "$ref": "#/$defs/SourceAnalysisStatus"
+        }
+      },
+      "required": [
+        "id",
+        "notebookId",
+        "title",
+        "kind",
+        "addedBy",
+        "status",
+        "sourceLang",
+        "revision",
+        "addedAt"
+      ],
+      "additionalProperties": false
+    },
+    "SourceAnalysisStatus": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "cancel_requested",
+            "succeeded",
+            "failed",
+            "canceled"
+          ]
+        },
+        "progress": {
+          "$ref": "#/$defs/JobProgress"
+        },
+        "reviewPending": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "progress",
+        "reviewPending"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRevision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "sourceId": {
+          "$ref": "#/$defs/Id"
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "contentHash": {
+          "$ref": "#/$defs/Hash"
+        },
+        "blobHash": {
+          "$ref": "#/$defs/Hash"
+        },
+        "parserVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mediaType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "byteSize": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Time"
+        }
+      },
+      "required": [
+        "id",
+        "sourceId",
+        "ordinal",
+        "contentHash",
+        "parserVersion",
+        "mediaType",
+        "byteSize",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "Locator": {
+      "type": "object",
+      "properties": {
+        "pdf": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["start", "end", "page"],
+            "properties": {
+              "start": {"type": "integer", "minimum": 0},
+              "end": {"type": "integer", "minimum": 1},
+              "page": {"type": "integer", "minimum": 1},
+              "warning": {"const": "PDF_TABLE_AMBIGUOUS"},
+              "box": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}
+            },
+            "additionalProperties": false
+          }
+        },
+        "pageStart": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pageEnd": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "blockId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "Chunk": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "sourceRevisionId": {
+          "$ref": "#/$defs/Id"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200000
+        },
+        "textHash": {
+          "$ref": "#/$defs/Hash"
+        },
+        "sourceStart": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sourceEnd": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "locator": {
+          "$ref": "#/$defs/Locator"
+        },
+        "reviewedConcepts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "conceptId": {
+                "$ref": "#/$defs/Id"
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "conceptId",
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "sourceRevisionId",
+        "index",
+        "text",
+        "textHash",
+        "sourceStart",
+        "sourceEnd",
+        "locator"
+      ],
+      "additionalProperties": false
+    },
+    "Evidence": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "notebookId": {
+          "$ref": "#/$defs/Id"
+        },
+        "chunkId": {
+          "$ref": "#/$defs/Id"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "matchStatus": {
+          "type": "string",
+          "enum": [
+            "exact",
+            "normalized",
+            "failed"
+          ]
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "accepted",
+            "rejected"
+          ]
+        },
+        "reviewer": {
+          "const": "local_owner"
+        },
+        "reviewedAt": {
+          "$ref": "#/$defs/Time"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "notebookId",
+        "chunkId",
+        "start",
+        "end",
+        "quote",
+        "matchStatus",
+        "reviewStatus",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "reviewStatus": {
+                "const": "accepted"
+              }
+            },
+            "required": [
+              "reviewStatus"
+            ]
+          },
+          "then": {
+            "required": [
+              "reviewer",
+              "reviewedAt"
+            ]
+          }
+        }
+      ]
+    },
+    "Alias": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "lang": {
+          "type": "string",
+          "enum": [
+            "vi",
+            "en"
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "user",
+            "extracted"
+          ]
+        },
+        "accepted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text",
+        "origin",
+        "accepted"
+      ],
+      "additionalProperties": false
+    },
+    "ConceptContent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "lang": {
+          "type": "string",
+          "enum": [
+            "vi",
+            "en"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "extracted",
+            "user",
+            "translation"
+          ]
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "accepted",
+            "rejected"
+          ]
+        },
+        "reviewer": {
+          "const": "local_owner"
+        },
+        "reviewedAt": {
+          "$ref": "#/$defs/Time"
+        },
+        "contentStatus": {
+          "type": "string",
+          "enum": [
+            "mentioned_only",
+            "explained"
+          ]
+        },
+        "study": {
+          "type": "object",
+          "required": [
+            "kind",
+            "level",
+            "markdown"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "concept",
+                "definition",
+                "comparison",
+                "example",
+                "rule"
+              ]
+            },
+            "level": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3
+            },
+            "markdown": {
+              "type": "string",
+              "maxLength": 600
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "lang",
+        "name",
+        "summary",
+        "origin",
+        "evidenceIds",
+        "reviewStatus",
+        "contentStatus"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "reviewStatus": {
+                "const": "accepted"
+              }
+            },
+            "required": [
+              "reviewStatus"
+            ]
+          },
+          "then": {
+            "required": [
+              "reviewer",
+              "reviewedAt"
+            ]
+          }
+        }
+      ]
+    },
+    "Concept": {
+      "type": "object",
+      "properties": {
+        "possibleDuplicateIds": {"type": "array", "items": {"$ref": "#/$defs/Id"}},
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "notebookId": {
+          "$ref": "#/$defs/Id"
+        },
+        "names": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Alias"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "contents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConceptContent"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "preferredContentId": {
+          "$ref": "#/$defs/Id"
+        },
+        "contentStatus": {
+          "type": "string",
+          "enum": [
+            "mentioned_only",
+            "explained"
+          ]
+        },
+        "userNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20000
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "merged",
+            "deleted"
+          ]
+        },
+        "mergedIntoConceptId": {
+          "$ref": "#/$defs/Id"
+        },
+        "suggestedSourceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "mentionEvidenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "notebookId",
+        "names",
+        "aliases",
+        "contents",
+        "contentStatus",
+        "revision",
+        "status",
+        "suggestedSourceIds",
+        "mentionEvidenceIds"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "merged"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "mergedIntoConceptId"
+            ]
+          }
+        }
+      ]
+    },
+    "RelationClaim": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "stated",
+            "inferred",
+            "user"
+          ]
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "accepted",
+            "rejected"
+          ]
+        },
+        "reviewer": {
+          "const": "local_owner"
+        },
+        "reviewedAt": {
+          "$ref": "#/$defs/Time"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "structural": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "origin",
+        "evidenceIds",
+        "reviewStatus"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "const": "stated"
+              }
+            },
+            "required": [
+              "origin"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidenceIds": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reviewStatus": {
+                "const": "accepted"
+              }
+            },
+            "required": [
+              "reviewStatus"
+            ]
+          },
+          "then": {
+            "required": [
+              "reviewer",
+              "reviewedAt"
+            ]
+          }
+        }
+      ]
+    },
+    "Relation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "notebookId": {
+          "$ref": "#/$defs/Id"
+        },
+        "fromConceptId": {
+          "$ref": "#/$defs/Id"
+        },
+        "toConceptId": {
+          "$ref": "#/$defs/Id"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "includes",
+            "prerequisite",
+            "leads_to",
+            "alternative",
+            "uses",
+            "other",
+            "example_of",
+            "related"
+          ]
+        },
+        "labels": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RelationClaim"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "notebookId",
+        "fromConceptId",
+        "toConceptId",
+        "type",
+        "labels",
+        "claims",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "Topic": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "notebookId": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "parentId": {
+          "$ref": "#/$defs/Id"
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "conceptIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "deleted"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "notebookId",
+        "name",
+        "sourceIds",
+        "conceptIds",
+        "revision",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "Point": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "Viewport": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "zoom": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "zoom"
+      ],
+      "additionalProperties": false
+    },
+    "ConceptNode": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "collapsed": {
+          "type": "boolean"
+        },
+        "styleToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "groupId": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "const": "concept"
+        },
+        "conceptId": {
+          "$ref": "#/$defs/Id"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "contentStatusSnapshot": {
+          "type": "string",
+          "enum": [
+            "mentioned_only",
+            "explained"
+          ]
+        },
+        "reviewStatusSnapshot": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "accepted",
+            "rejected"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y",
+        "width",
+        "height",
+        "pinned",
+        "collapsed",
+        "styleToken",
+        "label",
+        "kind",
+        "conceptId",
+        "evidenceIds",
+        "contentStatusSnapshot",
+        "reviewStatusSnapshot"
+      ],
+      "additionalProperties": false
+    },
+    "GroupNode": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "collapsed": {
+          "type": "boolean"
+        },
+        "styleToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "groupId": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "const": "group"
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y",
+        "width",
+        "height",
+        "pinned",
+        "collapsed",
+        "styleToken",
+        "label",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "NoteNode": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "collapsed": {
+          "type": "boolean"
+        },
+        "styleToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "groupId": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "const": "note"
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y",
+        "width",
+        "height",
+        "pinned",
+        "collapsed",
+        "styleToken",
+        "label",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "SceneNode": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ConceptNode"
+        },
+        {
+          "$ref": "#/$defs/GroupNode"
+        },
+        {
+          "$ref": "#/$defs/NoteNode"
+        }
+      ]
+    },
+    "RelationEdge": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "fromNodeId": {
+          "$ref": "#/$defs/Id"
+        },
+        "toNodeId": {
+          "$ref": "#/$defs/Id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "styleToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "waypoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "kind": {
+          "const": "relation"
+        },
+        "relationId": {
+          "$ref": "#/$defs/Id"
+        },
+        "typeSnapshot": {
+          "type": "string",
+          "enum": [
+            "includes",
+            "prerequisite",
+            "leads_to",
+            "alternative",
+            "uses",
+            "other",
+            "example_of",
+            "related"
+          ]
+        },
+        "originSnapshot": {
+          "type": "string",
+          "enum": [
+            "stated",
+            "inferred",
+            "user",
+            "mixed"
+          ]
+        },
+        "reviewStatusSnapshot": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "accepted",
+            "rejected"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "fromNodeId",
+        "toNodeId",
+        "label",
+        "styleToken",
+        "waypoints",
+        "evidenceIds",
+        "kind",
+        "relationId",
+        "typeSnapshot",
+        "originSnapshot",
+        "reviewStatusSnapshot"
+      ],
+      "additionalProperties": false
+    },
+    "AnnotationEdge": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "fromNodeId": {
+          "$ref": "#/$defs/Id"
+        },
+        "toNodeId": {
+          "$ref": "#/$defs/Id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "styleToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "waypoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "kind": {
+          "const": "annotation"
+        }
+      },
+      "required": [
+        "id",
+        "fromNodeId",
+        "toNodeId",
+        "label",
+        "styleToken",
+        "waypoints",
+        "evidenceIds",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "SceneEdge": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RelationEdge"
+        },
+        {
+          "$ref": "#/$defs/AnnotationEdge"
+        }
+      ]
+    },
+    "Scene": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 2
+        },
+        "template": {
+          "type": "string",
+          "enum": [
+            "concept_map",
+            "process",
+            "comparison"
+          ]
+        },
+        "displayLang": {
+          "type": "string",
+          "enum": [
+            "vi",
+            "en"
+          ]
+        },
+        "fontVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "templateVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SceneNode"
+          },
+          "minItems": 0,
+          "maxItems": 5000
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SceneEdge"
+          },
+          "minItems": 0,
+          "maxItems": 10000
+        },
+        "viewport": {
+          "$ref": "#/$defs/Viewport"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "template",
+        "displayLang",
+        "fontVersion",
+        "templateVersion",
+        "nodes",
+        "edges",
+        "viewport"
+      ],
+      "additionalProperties": false
+    },
+    "Diagram": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "notebookId": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "currentVersionId": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "ready",
+            "stale",
+            "missing_dependency",
+            "redacted"
+          ]
+        },
+        "goal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "id",
+        "notebookId",
+        "name",
+        "scope",
+        "revision",
+        "createdAt",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "DiagramVersion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "diagramId": {
+          "$ref": "#/$defs/Id"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "inputGraphRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sourceRevisionIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "scopeSnapshot": {
+          "$ref": "#/$defs/Scope"
+        },
+        "dependencyFingerprint": {
+          "$ref": "#/$defs/Hash"
+        },
+        "scene": {
+          "$ref": "#/$defs/Scene"
+        },
+        "redacted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Time"
+        },
+        "goalSnapshot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "id",
+        "diagramId",
+        "version",
+        "inputGraphRevision",
+        "sourceRevisionIds",
+        "scopeSnapshot",
+        "dependencyFingerprint",
+        "scene",
+        "redacted",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "JobProgress": {
+      "type": "object",
+      "properties": {
+        "stage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "stage",
+        "completed"
+      ],
+      "additionalProperties": false
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "requestId": {
+          "$ref": "#/$defs/Id"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "currentRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fieldErrors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "path",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "requestId",
+        "retryable"
+      ],
+      "additionalProperties": false
+    },
+    "Job": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "notebookId": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ingest",
+            "extract",
+            "diagram_generate",
+            "diagram_update",
+            "export",
+            "runtime_test",
+            "backup",
+            "restore_validate",
+            "restore_apply",
+            "purge"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "cancel_requested",
+            "succeeded",
+            "failed",
+            "canceled"
+          ]
+        },
+        "attemptCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "progress": {
+          "$ref": "#/$defs/JobProgress"
+        },
+        "inputHash": {
+          "$ref": "#/$defs/Hash"
+        },
+        "resultRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "error": {
+          "$ref": "#/$defs/Error"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Time"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/Time"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "attemptCount",
+        "progress",
+        "inputHash",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "JobEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "jobId": {
+          "$ref": "#/$defs/Id"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "job.queued",
+            "job.started",
+            "job.progress",
+            "job.cancel_requested",
+            "job.completed",
+            "job.failed",
+            "job.canceled"
+          ]
+        },
+        "at": {
+          "$ref": "#/$defs/Time"
+        },
+        "stage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "id",
+        "jobId",
+        "seq",
+        "type",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "Upload": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "notebookId": {
+          "$ref": "#/$defs/Id"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "mediaType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "byteSize": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "uploaded",
+            "finalized",
+            "canceled"
+          ]
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Time"
+        }
+      },
+      "required": [
+        "id",
+        "notebookId",
+        "fileName",
+        "mediaType",
+        "byteSize",
+        "status",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    },
+    "MergeDecision": {
+      "type": "object",
+      "properties": {
+        "localId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_]{1,40}$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "create",
+            "link",
+            "skip"
+          ]
+        },
+        "targetConceptId": {
+          "$ref": "#/$defs/Id"
+        },
+        "acceptEvidence": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "localId",
+        "action",
+        "acceptEvidence"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "link"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "targetConceptId"
+            ]
+          }
+        }
+      ]
+    },
+    "MergePlan": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "notebookId": {
+          "$ref": "#/$defs/Id"
+        },
+        "extractionJobId": {
+          "$ref": "#/$defs/Id"
+        },
+        "baseGraphRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "needs_review",
+            "ready",
+            "committed",
+            "invalidated"
+          ]
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MergeDecision"
+          },
+          "minItems": 0,
+          "maxItems": 1000
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "candidateGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MergeCandidateGroup"
+          },
+          "minItems": 0,
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "id",
+        "notebookId",
+        "extractionJobId",
+        "baseGraphRevision",
+        "status",
+        "decisions",
+        "warnings",
+        "revision",
+        "candidateGroups"
+      ],
+      "additionalProperties": false
+    },
+    "GraphSnapshot": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 2
+        },
+        "notebook": {
+          "$ref": "#/$defs/Notebook"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "minItems": 0
+        },
+        "sourceRevisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceRevision"
+          },
+          "minItems": 0
+        },
+        "chunks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Chunk"
+          },
+          "minItems": 0
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "minItems": 0
+        },
+        "concepts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Concept"
+          },
+          "minItems": 0
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Relation"
+          },
+          "minItems": 0
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Topic"
+          },
+          "minItems": 0
+        },
+        "diagrams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagram"
+          },
+          "minItems": 0
+        },
+        "diagramVersions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DiagramVersion"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "notebook",
+        "sources",
+        "sourceRevisions",
+        "chunks",
+        "evidence",
+        "concepts",
+        "relations",
+        "topics",
+        "diagrams",
+        "diagramVersions"
+      ],
+      "additionalProperties": false
+    },
+    "MergeCandidateGroup": {
+      "type": "object",
+      "properties": {
+        "localId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_]{1,40}$"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "conceptId": {
+                "$ref": "#/$defs/Id"
+              },
+              "matchClass": {
+                "type": "string",
+                "enum": [
+                  "exact_name",
+                  "accepted_alias",
+                  "search_only",
+                  "context_anchor"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "conceptId",
+              "matchClass",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "localId",
+        "candidates"
+      ],
+      "additionalProperties": false
+    },
+    "Automation": {
+      "type": "object",
+      "properties": {
+        "autoAnalyze": {
+          "type": "boolean"
+        },
+        "autoGroup": {
+          "type": "boolean"
+        },
+        "autoCreateTopics": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "autoAnalyze",
+        "autoGroup",
+        "autoCreateTopics"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "autoCreateTopics": {
+                "const": true
+              }
+            },
+            "required": [
+              "autoCreateTopics"
+            ]
+          },
+          "then": {
+            "properties": {
+              "autoGroup": {
+                "const": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RuntimeSettings": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "enum": [
+                "openai",
+                "anthropic",
+                "gemini"
+              ]
+            },
+            "model": {
+              "type": "string",
+              "maxLength": 150,
+              "pattern": "^[a-zA-Z0-9_.:-]*$"
+            },
+            "configured": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "jevConfigured": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "useJev": {
+              "type": "boolean"
+            },
+            "autoAnalyze": {
+              "type": "boolean",
+              "description": "Workspace permission for the saved connection. Changing connection identity or credentials requires saving with permission off and then enabling it separately."
+            },
+            "setupRequired": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "verified": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "outputTokens": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 32768
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "readOnly": true
+            }
+          },
+          "required": [
+            "provider",
+            "model",
+            "configured",
+            "jevConfigured",
+            "useJev",
+            "autoAnalyze",
+            "setupRequired",
+            "verified",
+            "outputTokens",
+            "revision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "const": "openai_compatible"
+            },
+            "model": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[^\\s\\x00-\\x1f\\x7f]*$"
+            },
+            "configured": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "jevConfigured": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "useJev": {
+              "type": "boolean"
+            },
+            "autoAnalyze": {
+              "type": "boolean",
+              "description": "Workspace permission for the saved connection. Changing connection identity or credentials requires saving with permission off and then enabling it separately."
+            },
+            "setupRequired": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "verified": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "outputTokens": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 32768
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "readOnly": true
+            },
+            "preset": {
+              "enum": [
+                "qwen",
+                "deepseek",
+                "openrouter",
+                "ollama",
+                "lmstudio",
+                "custom"
+              ]
+            },
+            "baseUrl": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "allowInsecure": {
+              "type": "boolean"
+            },
+            "schemaSupport": {
+              "enum": [
+                "supported",
+                "unsupported",
+                "unknown"
+              ],
+              "readOnly": true
+            },
+            "apiKeyConfigured": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "requiresApiKey": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "loopback": {
+              "type": "boolean",
+              "readOnly": true
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600
+            },
+            "coldStartTimeoutSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600
+            }
+          },
+          "required": [
+            "provider",
+            "model",
+            "configured",
+            "jevConfigured",
+            "useJev",
+            "autoAnalyze",
+            "setupRequired",
+            "verified",
+            "outputTokens",
+            "revision",
+            "preset",
+            "baseUrl",
+            "allowInsecure",
+            "schemaSupport",
+            "apiKeyConfigured",
+            "requiresApiKey",
+            "loopback",
+            "timeoutSeconds",
+            "coldStartTimeoutSeconds"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "RuntimeUpdate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "model",
+            "useJev",
+            "autoAnalyze"
+          ],
+          "properties": {
+            "provider": {
+              "enum": [
+                "openai",
+                "anthropic",
+                "gemini"
+              ]
+            },
+            "model": {
+              "type": "string",
+              "maxLength": 150,
+              "pattern": "^[a-zA-Z0-9_.:-]*$"
+            },
+            "apiKey": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^[!-~]*$",
+              "writeOnly": true
+            },
+            "jevKey": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^[!-~]*$",
+              "writeOnly": true
+            },
+            "useJev": {
+              "type": "boolean"
+            },
+            "autoAnalyze": {
+              "type": "boolean"
+            },
+            "outputTokens": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 32768
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "const": "openai_compatible"
+            },
+            "model": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[^\\s\\x00-\\x1f\\x7f]*$"
+            },
+            "apiKey": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^[!-~]*$",
+              "writeOnly": true
+            },
+            "jevKey": {
+              "type": "string",
+              "maxLength": 1024,
+              "pattern": "^[!-~]*$",
+              "writeOnly": true
+            },
+            "useJev": {
+              "type": "boolean"
+            },
+            "autoAnalyze": {
+              "type": "boolean"
+            },
+            "outputTokens": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 32768
+            },
+            "preset": {
+              "enum": [
+                "qwen",
+                "deepseek",
+                "openrouter",
+                "ollama",
+                "lmstudio",
+                "custom"
+              ]
+            },
+            "baseUrl": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "allowInsecure": {
+              "type": "boolean"
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600
+            },
+            "coldStartTimeoutSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600
+            }
+          },
+          "required": [
+            "provider",
+            "model",
+            "useJev",
+            "autoAnalyze",
+            "preset",
+            "baseUrl",
+            "allowInsecure"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Omit a credential to retain it when eligible. An empty credential clears it. The provider key is kept only for the same provider and normalized Base URL. Save connection changes with autoAnalyze=false before enabling it separately."
+    },
+    "RuntimeProbe": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "classifier": {
+          "enum": [
+            "llm",
+            "jev"
+          ]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "schemaSupport": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "unknown"
+          ],
+          "readOnly": true
+        }
+      },
+      "required": [
+        "ok",
+        "classifier",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "description": "A successful native probe validates a structured synthetic response. Compatible probes return schemaSupport, which may be unsupported or unknown. Failures use the HTTP error response."
+    },
+    "RuntimeModelDiscovery": {
+      "type": "object",
+      "properties": {
+        "preset": {
+          "enum": [
+            "qwen",
+            "deepseek",
+            "openrouter",
+            "ollama",
+            "lmstudio",
+            "custom"
+          ]
+        },
+        "baseUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "allowInsecure": {
+          "type": "boolean"
+        },
+        "apiKey": {
+          "type": "string",
+          "maxLength": 1024,
+          "pattern": "^[!-~]*$",
+          "writeOnly": true
+        }
+      },
+      "required": [
+        "preset",
+        "baseUrl",
+        "allowInsecure"
+      ],
+      "additionalProperties": false
+    },
+    "RuntimeModelList": {
+      "type": "object",
+      "properties": {
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f]*$",
+            "minLength": 1
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "models"
+      ],
+      "additionalProperties": false
+    },
+    "RuntimeSetup": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "local",
+            "ai"
+          ]
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "RuntimeUsage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "enum": [
+              "openai",
+              "anthropic",
+              "gemini",
+              "openai_compatible",
+              "jev"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "inputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unreported": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "preset": {
+            "enum": [
+              "qwen",
+              "deepseek",
+              "openrouter",
+              "ollama",
+              "lmstudio",
+              "custom",
+              "typesafe",
+              "vercel",
+              "cloudflare",
+              "aimlapi"
+            ]
+          },
+          "baseUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "inputTokens",
+          "outputTokens",
+          "requests",
+          "unreported"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "description": "Domain shape plus application invariants INV-01 through INV-18. Not a replacement for foreign-key, provenance, concurrency and authorization checks."
+}

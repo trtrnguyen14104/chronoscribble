@@ -1,0 +1,51 @@
+{
+  "name": "chronoscribble",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.1 <25"
+  },
+  "scripts": {
+    "start": "python -m apps.local",
+    "build": "npm run contracts:generate && tsc --noEmit && vite build && node tools/copy-renderer-fonts.ts",
+    "contracts:generate": "node tools/generate-contract-types.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-concurrency=1 tests/*.test.ts",
+    "test:backend": "python -m unittest discover -s tests/python -v",
+    "test:e2e": "playwright test",
+    "format:check": "npm run contracts:generate -- --check && prettier --check apps tests packages/contracts/*.ts packages/frontend-domain/*.ts *.ts tools/*.ts",
+    "check": "npm run format:check && npm test && npm run build && npm run test:backend && npm run test:e2e"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.0",
+    "@radix-ui/react-accordion": "^1.3.4",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "d3-force": "^3.0.1",
+    "d3-selection": "^3.0.1",
+    "d3-zoom": "^3.0.1",
+    "pdfjs-dist": "6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.65.0",
+    "@types/d3-force": "^3.0.10",
+    "@types/d3-selection": "^3.0.13",
+    "@types/d3-zoom": "^3.0.9",
+    "@types/hast": "^3.0.5",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.2.1",
+    "prettier": "^3.9.10",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.6"
+  }
+}

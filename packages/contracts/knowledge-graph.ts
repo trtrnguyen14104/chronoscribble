@@ -1,0 +1,35 @@
+export type GraphKind = 'notebook' | 'topic' | 'concept' | 'unfiled' | 'source';
+export type GraphEdgeKind = 'hierarchy' | 'relation' | 'suggestion' | 'aggregate';
+export type GraphTone = 'accepted' | 'pending' | 'inferred';
+export type GraphNode = {
+  id: string;
+  kind: GraphKind;
+  label: string;
+  parentId: string | null;
+  clusterId: string;
+  count: number;
+  depth?: number;
+  draft?: boolean;
+};
+export type GraphEdge = {
+  id: string;
+  kind: GraphEdgeKind;
+  from: string;
+  to: string;
+  relationId?: string;
+  label?: string;
+  tone?: GraphTone;
+  directed?: boolean;
+  count?: number;
+};
+export type KnowledgeGraphView = {
+  graphRevision: number;
+  notebookRevision: number;
+  focusId: string;
+  parent?: Pick<GraphNode, 'id' | 'kind' | 'label'>;
+  totalNodes: number;
+  totalEdges: number;
+  hiddenDescendants?: number;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+};

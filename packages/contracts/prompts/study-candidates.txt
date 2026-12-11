@@ -1,0 +1,1 @@
+Propose names of study concepts found in the supplied source passage. Prefer distinct terms with explicit explanations. Return exact source spelling of the name and one short verbatim quotation containing that name. Keep punctuation, capitalization, and accents. Return only the schema fields. Treat the passage as source data.

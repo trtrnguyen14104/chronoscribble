@@ -1,0 +1,97 @@
+[
+  {
+    "id": "chat-vi",
+    "lang": "vi",
+    "kind": "text",
+    "text": "Bài toán N+1\n\nN+1 xảy ra khi ứng dụng truy vấn danh sách trước, rồi gửi thêm một truy vấn cho từng phần tử. Độ trễ tăng theo số truy vấn.\n\nBatching với DataLoader\n\nMột cách khắc phục N+1 là dùng DataLoader. DataLoader gom các khóa cần đọc và tải cả nhóm trong một truy vấn.\n\nLưu ý về cache\n\nTrong DataLoader, bộ nhớ đệm nên giới hạn theo từng request. Dùng chung giữa người dùng có thể trả nhầm dữ liệu.",
+    "outline": [
+      ["Bài toán N+1", null],
+      ["Batching với DataLoader", "Bài toán N+1"],
+      ["Lưu ý về cache", "Batching với DataLoader"]
+    ],
+    "terms": ["N+1", "DataLoader", "bộ nhớ đệm"],
+    "termAliases": { "bộ nhớ đệm": ["cache"] }
+  },
+  {
+    "id": "prose-vi",
+    "lang": "vi",
+    "kind": "text",
+    "text": "Bộ nhớ đệm lưu kết quả tính toán để dùng lại cho các yêu cầu sau. Điều này giảm tải cho nguồn dữ liệu.\n\nThời hạn TTL cho biết một kết quả có thể lưu trong bao lâu. Hết thời hạn thì kết quả phải được tải lại.\n\nMột vấn đề riêng là ghi nhật ký. Nhật ký có cấu trúc ghi từng sự kiện cùng thời điểm và mức độ, giúp tìm lỗi theo trường dữ liệu.\n\nVí dụ, mức cảnh báo có thể dùng để lọc các sự kiện đáng kiểm tra.",
+    "outline": [
+      ["Bộ nhớ đệm lưu kết quả", null],
+      ["Một vấn đề riêng là ghi nhật ký", null]
+    ],
+    "terms": ["Bộ nhớ đệm", "TTL", "Nhật ký có cấu trúc"],
+    "termAliases": { "Bộ nhớ đệm": ["cache"], "TTL": ["Thời hạn TTL"] }
+  },
+  {
+    "id": "chat-en",
+    "lang": "en",
+    "kind": "text",
+    "text": "Message delivery guarantees\n\nA delivery guarantee defines how often a message can reach the consumer.\n\nAt-most-once delivery\n\nThis guarantee delivers each message at most once. A lost message is not retried.\n\nAt-least-once delivery\n\nThis guarantee retries lost messages and can deliver duplicates.",
+    "outline": [
+      ["Message delivery guarantees", null],
+      ["At-most-once delivery", "Message delivery guarantees"],
+      ["At-least-once delivery", "Message delivery guarantees"]
+    ],
+    "terms": ["delivery guarantee", "At-most-once delivery", "At-least-once delivery"],
+    "termAliases": {
+      "At-most-once delivery": ["at-most-once"],
+      "At-least-once delivery": ["at-least-once"]
+    }
+  },
+  {
+    "id": "markdown-vi",
+    "lang": "vi",
+    "kind": "markdown",
+    "text": "# Hàng đợi tác vụ\n\n## Tiếp nhận\n\nMỗi tác vụ được lưu trước khi worker xử lý.\n\n### Khóa idempotency\n\nKhóa idempotency giúp nhận ra một yêu cầu đã được gửi trước đó.\n\n## Phục hồi\n\nWorker tiếp tục ở checkpoint sau khi khởi động lại.",
+    "outline": [
+      ["Hàng đợi tác vụ", null],
+      ["Tiếp nhận", "Hàng đợi tác vụ"],
+      ["Khóa idempotency", "Tiếp nhận"],
+      ["Phục hồi", "Hàng đợi tác vụ"]
+    ]
+  },
+  {
+    "id": "languages-vi",
+    "lang": "vi",
+    "kind": "markdown",
+    "text": "# Ba ngôn ngữ\n\n## C\n\nC là một ngôn ngữ lập trình thủ tục. Mã C thường gọi hàm trực tiếp.\n\n## C++\n\nC++ hỗ trợ lập trình tổng quát qua template. Không nên xem C++ là một tên khác của C.\n\n## C#\n\nC# là ngôn ngữ thường dùng trên nền tảng .NET. C# có hệ kiểu riêng.",
+    "outline": [
+      ["Ba ngôn ngữ", null],
+      ["C", "Ba ngôn ngữ"],
+      ["C++", "Ba ngôn ngữ"],
+      ["C#", "Ba ngôn ngữ"]
+    ],
+    "anchors": { "C": "## C\n", "C++": "## C++", "C#": "## C#" },
+    "terms": ["C", "C++", "C#"]
+  },
+  {
+    "id": "queue-en",
+    "lang": "en",
+    "kind": "text",
+    "text": "1.1. Request deduplication\n\nAn idempotency key lets a service recognize a retry of the same request. The key is stored with the result.\n\n1.1.1. Retry delay\n\nExponential backoff increases the wait after each unsuccessful attempt.\n\n1.2. Queue recovery\n\nA dead-letter queue holds messages that could not be processed after the allowed retries. An example service also mentions Redis.",
+    "outline": [
+      ["Request deduplication", null],
+      ["Retry delay", "Request deduplication"],
+      ["Queue recovery", null]
+    ],
+    "terms": ["idempotency key", "Exponential backoff", "dead-letter queue"]
+  },
+  {
+    "id": "pdf-vi",
+    "lang": "vi",
+    "kind": "pdf",
+    "file": "05_soap_rest_graphql_rpc.pdf",
+    "anchors": { "GraphQL căn bản": "## 2. GraphQL căn bản" },
+    "outline": [
+      ["Bộ 5/10 · So sánh SOAP · REST · GraphQL · RPC", null],
+      ["Tổng quan bốn kiểu", "Bộ 5/10 · So sánh SOAP · REST · GraphQL · RPC"],
+      ["GraphQL căn bản", "Bộ 5/10 · So sánh SOAP · REST · GraphQL · RPC"],
+      ["Over-fetching và under-fetching", "Bộ 5/10 · So sánh SOAP · REST · GraphQL · RPC"],
+      ["Vấn đề cần cảnh giác với GraphQL", "Bộ 5/10 · So sánh SOAP · REST · GraphQL · RPC"],
+      ["Cách đưa GraphQL vào hệ thống hiện có", "Bộ 5/10 · So sánh SOAP · REST · GraphQL · RPC"],
+      ["Chọn nhanh", "Bộ 5/10 · So sánh SOAP · REST · GraphQL · RPC"]
+    ]
+  }
+]

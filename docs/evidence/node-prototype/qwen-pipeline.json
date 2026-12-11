@@ -1,0 +1,26 @@
+{
+  "recordedAt": "2026-11-10T13:15:15.554Z",
+  "status": "passed",
+  "mode": "replay_of_saved_real_model_output",
+  "modelRequestsInThisReplay": 0,
+  "model": "qwen3.5:9b",
+  "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "sampleId": "en",
+  "sampleHash": "3717ef85f8b0c4bcec3f5c8e2bb076c9a33fcdbcbbf28894f0ce59fc7e0aadc7",
+  "concepts": 2,
+  "relations": 1,
+  "pngHash": "54e9e54fce89c80ca07b7d23e619b9635eae7711e3ce8788a64642eb4f69bd9f",
+  "svgHash": "c1a3159df97f102b3ca7d9343d3c8529616d30007e895cab2aee916afb578229",
+  "backupHash": "db171de80d940f61e8abb568126d6e7e6143a97ea2c169dbefa08ef91ad001e3",
+  "checks": [
+    "explicit create mapping",
+    "interpretations remain pending",
+    "frozen scene",
+    "SVG/PNG without inference",
+    "consistent full backup",
+    "staging restore in another workspace",
+    "restart preserves IDs, text, scene and original bytes",
+    "foreign keys"
+  ],
+  "semanticGroundingReview": "not accepted by this replay"
+}

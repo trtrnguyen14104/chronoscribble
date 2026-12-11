@@ -1,0 +1,1032 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "AI Notebook Quiz P2 API",
+    "version": "0.1.0",
+    "description": "Target for P2 only; these operations and quiz capability MUST remain disabled in P1."
+  },
+  "x-release-phase": "P2",
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}/api/v1",
+      "variables": {
+        "port": {
+          "default": "43127",
+          "description": "Illustrative local port, allocated by launcher."
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "localSession": []
+    }
+  ],
+  "paths": {
+    "/notebooks/{notebookId}/quizzes": {
+      "get": {
+        "operationId": "p2ListQuizzes",
+        "summary": "List local quiz metadata",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List local quiz metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "p2CreateQuiz",
+        "summary": "Create code-template quiz from accepted evidence only",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Create code-template quiz from accepted evidence only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizCreated"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/quizzes/{quizId}": {
+      "get": {
+        "operationId": "p2GetQuiz",
+        "summary": "Read quiz metadata",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "quizId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read quiz metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "quiz.schema.json#/$defs/Quiz"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/quizzes/{quizId}/versions/{quizVersionId}": {
+      "get": {
+        "operationId": "p2GetQuizVersionForAuthor",
+        "summary": "Read immutable author version, not used by play UI",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "quizId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "quizVersionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read immutable author version, not used by play UI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "quiz.schema.json#/$defs/QuizVersion"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/quizzes/{quizId}/versions/{quizVersionId}/play": {
+      "get": {
+        "operationId": "p2GetQuizPlay",
+        "summary": "Read question DTOs without correct options",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "quizId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "quizVersionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read question DTOs without correct options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizPlayView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/quizzes/{quizId}/versions/{quizVersionId}/attempts": {
+      "post": {
+        "operationId": "p2StartAttempt",
+        "summary": "Start attempt bound to immutable version",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "quizId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "quizVersionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Start attempt bound to immutable version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/attempts/{attemptId}": {
+      "get": {
+        "operationId": "p2GetAttempt",
+        "summary": "Read current local attempt, no scoring key before submit",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read current local attempt, no scoring key before submit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/attempts/{attemptId}/answers": {
+      "put": {
+        "operationId": "p2SaveAnswers",
+        "summary": "Replace answer draft if attempt is in progress",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replace answer draft if attempt is in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "quiz.schema.json#/$defs/Attempt"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswersUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/attempts/{attemptId}/submit": {
+      "post": {
+        "operationId": "p2SubmitAttempt",
+        "summary": "Submit once and return immutable grade",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Submit once and return immutable grade",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/attempts/{attemptId}/result": {
+      "get": {
+        "operationId": "p2GetAttemptResult",
+        "summary": "Review immutable submitted solutions; in-progress attempts are rejected",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review immutable submitted solutions; in-progress attempts are rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/quizzes/{quizId}/versions/{quizVersionId}/questions/{questionId}/reports": {
+      "post": {
+        "operationId": "p2ReportQuestion",
+        "summary": "Report invalid question without silently rescoring attempts",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "quizId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "quizVersionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "questionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Report invalid question without silently rescoring attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidQuestionReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/learning-state/{conceptId}": {
+      "get": {
+        "operationId": "p2GetLearningState",
+        "summary": "Read personal learning state",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "conceptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read personal learning state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "quiz.schema.json#/$defs/LearningState"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "p2SetLearningState",
+        "summary": "Set personal learning state explicitly",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "conceptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Set personal learning state explicitly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "quiz.schema.json#/$defs/LearningState"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unclear",
+                      "learning",
+                      "understood",
+                      "review"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "localSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "app_session"
+      }
+    },
+    "parameters": {
+      "Csrf": {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "IfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "Idempotency": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 50
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Structured error; see docs/10-api-contract.md for code/status mapping.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "QuizCreate": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "scope": {
+            "$ref": "domain.schema.json#/$defs/Scope"
+          },
+          "questionType": {
+            "type": "string",
+            "enum": [
+              "single_choice",
+              "diagram_label_choice"
+            ]
+          },
+          "questionCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "displayLang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ]
+          },
+          "inputGraphRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "title",
+          "scope",
+          "questionType",
+          "questionCount",
+          "displayLang",
+          "inputGraphRevision"
+        ],
+        "additionalProperties": false
+      },
+      "QuizCreated": {
+        "type": "object",
+        "properties": {
+          "quiz": {
+            "$ref": "quiz.schema.json#/$defs/Quiz"
+          },
+          "version": {
+            "$ref": "quiz.schema.json#/$defs/QuizVersion"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "quiz",
+          "version",
+          "warnings"
+        ],
+        "additionalProperties": false
+      },
+      "QuizPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "quiz.schema.json#/$defs/Quiz"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "QuizPlayView": {
+        "type": "object",
+        "properties": {
+          "quizVersionId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "quiz.schema.json#/$defs/QuestionPublic"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "quizVersionId",
+          "questions"
+        ],
+        "additionalProperties": false
+      },
+      "AttemptView": {
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "$ref": "quiz.schema.json#/$defs/Attempt"
+          },
+          "play": {
+            "$ref": "#/components/schemas/QuizPlayView"
+          }
+        },
+        "required": [
+          "attempt",
+          "play"
+        ],
+        "additionalProperties": false
+      },
+      "AnswersUpdate": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "questionId": {
+                  "$ref": "domain.schema.json#/$defs/Id"
+                },
+                "selectedOptionIds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "domain.schema.json#/$defs/Id"
+                  },
+                  "minItems": 0,
+                  "maxItems": 1,
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "questionId",
+                "selectedOptionIds"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "additionalProperties": false
+      },
+      "GradeResult": {
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "$ref": "quiz.schema.json#/$defs/Attempt"
+          },
+          "solutions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "questionId": {
+                  "$ref": "domain.schema.json#/$defs/Id"
+                },
+                "correctOptionIds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "domain.schema.json#/$defs/Id"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1,
+                  "uniqueItems": true
+                },
+                "explanation": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "evidenceIds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "domain.schema.json#/$defs/Id"
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "questionId",
+                "correctOptionIds",
+                "explanation",
+                "evidenceIds"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "attempt",
+          "solutions"
+        ],
+        "additionalProperties": false
+      },
+      "InvalidQuestionReport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "questionId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "reviewed"
+            ]
+          },
+          "createdAt": {
+            "$ref": "domain.schema.json#/$defs/Time"
+          }
+        },
+        "required": [
+          "id",
+          "questionId",
+          "reason",
+          "status",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "cases": [
+    {
+      "file": "extraction-vi.valid.json",
+      "schema": "extraction.schema.json",
+      "shapeValid": true
+    },
+    {
+      "file": "extraction-en.valid.json",
+      "schema": "extraction.schema.json",
+      "shapeValid": true
+    },
+    {
+      "file": "extraction-empty.valid.json",
+      "schema": "extraction.schema.json",
+      "shapeValid": true
+    },
+    {
+      "file": "extraction-stated-no-evidence.invalid.json",
+      "schema": "extraction.schema.json",
+      "shapeValid": false
+    },
+    {
+      "file": "graph-mqtt.valid.json",
+      "schema": "domain.schema.json",
+      "shapeValid": true,
+      "domainValid": true
+    },
+    {
+      "file": "graph-dangling.domain-invalid.json",
+      "schema": "domain.schema.json",
+      "shapeValid": true,
+      "domainValid": false
+    },
+    {
+      "file": "graph-fabricated-quote.domain-invalid.json",
+      "schema": "domain.schema.json",
+      "shapeValid": true,
+      "domainValid": false
+    },
+    {
+      "file": "graph-historical-scene.valid.json",
+      "schema": "domain.schema.json",
+      "shapeValid": true,
+      "domainValid": true
+    },
+    {
+      "file": "quiz-version.valid.json",
+      "schema": "quiz.schema.json",
+      "shapeValid": true
+    },
+    {
+      "file": "quiz-question-public.valid.json",
+      "schema": "quiz.schema.json",
+      "schemaRef": "#/$defs/QuestionPublic",
+      "shapeValid": true
+    },
+    {
+      "file": "quiz-question-answer-leak.invalid.json",
+      "schema": "quiz.schema.json",
+      "schemaRef": "#/$defs/QuestionPublic",
+      "shapeValid": false
+    },
+    {
+      "file": "runtime-compatible-settings.valid.json",
+      "schema": "domain.schema.json",
+      "schemaRef": "#/$defs/RuntimeSettings",
+      "shapeValid": true
+    },
+    {
+      "file": "runtime-response-secret.invalid.json",
+      "schema": "domain.schema.json",
+      "schemaRef": "#/$defs/RuntimeSettings",
+      "shapeValid": false
+    },
+    {
+      "file": "runtime-probe.valid.json",
+      "schema": "domain.schema.json",
+      "schemaRef": "#/$defs/RuntimeProbe",
+      "shapeValid": true
+    }
+  ]
+}

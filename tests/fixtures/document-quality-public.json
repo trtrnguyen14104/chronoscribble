@@ -1,0 +1,71 @@
+[
+  {
+    "id": "public-paper-columns-en",
+    "split": "public",
+    "kind": "pdf",
+    "file": "trace.pdf",
+    "url": "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf",
+    "sha256": "3662ff519e485810520552bf301d8c3b2b917fd2f83303f4965d7abed367e113",
+    "pageOrder": {
+      "page": 1,
+      "pairs": [
+        ["Abstract", "Introduction"],
+        ["Categories and Subject Descriptors", "In this domain"],
+        ["Introduction", "In this domain"]
+      ]
+    }
+  },
+  {
+    "id": "public-product-docs-en",
+    "split": "public",
+    "kind": "markdown",
+    "file": "bootstrap-spacing.md",
+    "url": "https://raw.githubusercontent.com/twbs/bootstrap/v5.3.3/site/content/docs/5.3/utilities/spacing.md",
+    "sha256": "6c4dac553bc8e1ae20f45e5e445b8e5566ff7d89146649300835a277ff9ff462",
+    "cells": [],
+    "parents": [],
+    "groups": [
+      "Margin and padding",
+      "Notation",
+      "Examples",
+      "Horizontal centering",
+      "Negative margin",
+      "Gap",
+      "row-gap",
+      "column-gap",
+      "CSS",
+      "Sass maps",
+      "Sass utilities API"
+    ]
+  },
+  {
+    "id": "public-standard-en",
+    "split": "public",
+    "kind": "text",
+    "file": "rfc3986.txt",
+    "url": "https://www.rfc-editor.org/rfc/rfc3986.txt",
+    "sha256": "3102dae4b68cebe40337730312fcb612297b8928547267e8b3d1ee6002b2d683",
+    "cells": [],
+    "parents": []
+  },
+  {
+    "id": "user-pdf-regression-vi",
+    "split": "regression",
+    "kind": "pdf",
+    "fixture": "05_soap_rest_graphql_rpc.pdf",
+    "sha256": "feb274603a98ca8b4cff2e8ac5225567947c447214fcefe955cc4ba4f943d1a4",
+    "parents": [
+      ["SOAP", "Tổng quan bốn kiểu"],
+      ["REST", "Tổng quan bốn kiểu"],
+      ["GraphQL", "Tổng quan bốn kiểu"],
+      ["RPC (gRPC)", "Tổng quan bốn kiểu"]
+    ]
+  },
+  {
+    "id": "empty-pdf-sentinel",
+    "split": "regression",
+    "kind": "pdf",
+    "fixture": "blank-page.pdf",
+    "sha256": "09a4267edd388156486347d5331c85da0d991e3bde8f08e632ce4d930cc1d955"
+  }
+]

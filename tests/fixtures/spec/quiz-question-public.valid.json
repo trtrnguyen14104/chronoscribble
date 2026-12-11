@@ -1,0 +1,15 @@
+{
+  "id": "00000000-0000-4000-8000-00000000002a",
+  "type": "single_choice",
+  "prompt": "Theo tài liệu, MQTT sử dụng mô hình nào?",
+  "options": [
+    {
+      "id": "00000000-0000-4000-8000-00000000002b",
+      "label": "Publish/Subscribe"
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000002c",
+      "label": "Một mô hình không được đoạn nguồn nêu"
+    }
+  ]
+}

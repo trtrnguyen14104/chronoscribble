@@ -1,0 +1,36 @@
+{
+  "cases": [
+    {
+      "left": "C",
+      "right": "C++",
+      "autoMerge": false
+    },
+    {
+      "left": "C++",
+      "right": "C#",
+      "autoMerge": false
+    },
+    {
+      "left": ".NET",
+      "right": "NET",
+      "autoMerge": false
+    },
+    {
+      "left": "Publish/Subscribe",
+      "right": "Xuất bản/Đăng ký",
+      "autoMerge": false,
+      "note": "Becomes a strong candidate only after equivalent alias and context are accepted."
+    },
+    {
+      "left": "Đăng ký",
+      "right": "Đăng ký",
+      "sameUnicodeText": true
+    },
+    {
+      "left": "topic",
+      "right": "topic",
+      "autoMerge": false,
+      "note": "MQTT topic and notebook topic require distinct sense/context."
+    }
+  ]
+}

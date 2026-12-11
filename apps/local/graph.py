@@ -1,0 +1,239 @@
+import json
+from collections import Counter, defaultdict
+
+from .contracts import require
+
+
+def localized(encoded, lang):
+    labels = json.loads(encoded)
+    return labels.get(lang, labels.get("vi", labels.get("en", "")))
+
+
+def resolve_concept(store, notebook_id, concept_id):
+    seen = set()
+    while True:
+        require(concept_id not in seen, 409, "INVALID_REDIRECT", "Concept redirects contain a cycle.")
+        seen.add(concept_id)
+        row = store.one("SELECT status,merged_into_concept_id FROM concepts WHERE notebook_id=? AND id=?",
+                        notebook_id, concept_id)
+        require(row and row["status"] != "deleted", 404, "NOT_FOUND", "Concept not found.")
+        if row["status"] == "active":
+            return concept_id
+        concept_id = row["merged_into_concept_id"]
+
+
+def concept_hierarchy(store, notebook_id):
+    concept_sources = defaultdict(list)
+    for row in store.all("""
+        SELECT DISTINCT cc.concept_id,s.id AS source_id FROM concept_contents cc
+        JOIN concepts c ON c.id=cc.concept_id AND c.notebook_id=cc.notebook_id AND c.status='active'
+        JOIN concept_content_evidence m ON m.content_id=cc.id AND m.notebook_id=cc.notebook_id
+        JOIN evidence e ON e.id=m.evidence_id AND e.notebook_id=m.notebook_id
+        JOIN chunks k ON k.id=e.chunk_id AND k.notebook_id=e.notebook_id
+        JOIN source_revisions revision ON revision.id=k.source_revision_id
+        JOIN sources s ON s.id=revision.source_id AND s.notebook_id=k.notebook_id
+        WHERE cc.notebook_id=? AND cc.review_status<>'rejected' AND e.review_status<>'rejected' AND s.status='ready'
+          AND ((cc.review_status='accepted' AND e.review_status='accepted') OR
+              (e.match_status='exact' AND EXISTS (SELECT 1 FROM study_content x WHERE x.content_id=cc.id)))
+          AND (s.active_revision_id=k.source_revision_id OR EXISTS (
+              SELECT 1 FROM jobs j WHERE j.id=(
+                  SELECT last.id FROM jobs last WHERE last.notebook_id=s.notebook_id AND last.kind='extract'
+                  AND json_extract(last.input_json,'$.revisionId')=s.active_revision_id
+                  ORDER BY last.rowid DESC LIMIT 1
+              ) AND json_extract(j.input_json,'$.replacesRevisionId')=k.source_revision_id
+                AND COALESCE(json_extract(j.result_json,'$.complete'),0)=0
+          ))
+        ORDER BY s.title,s.id
+    """, notebook_id):
+        concept_sources[row["concept_id"]].append(row["source_id"])
+
+    relations = store.all("""
+        SELECT r.id,r.from_concept_id,r.to_concept_id,COALESCE(MAX(sc.type),r.type) AS type,r.labels_json,
+        MAX(CASE WHEN c.origin<>'inferred' AND c.review_status='accepted' THEN 3
+            WHEN sc.structural=1 THEN 3
+            WHEN c.origin<>'inferred' THEN 2 ELSE 1 END) AS strength,
+        MAX(CASE WHEN sc.claim_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM relation_claim_evidence e WHERE e.claim_id=c.id
+        ) THEN 1 ELSE 0 END) AS anchored
+        FROM relations r JOIN relation_claims c ON c.relation_id=r.id AND c.notebook_id=r.notebook_id
+        LEFT JOIN study_claims sc ON sc.claim_id=c.id
+        JOIN concepts f ON f.id=r.from_concept_id AND f.notebook_id=r.notebook_id AND f.status='active'
+        JOIN concepts t ON t.id=r.to_concept_id AND t.notebook_id=r.notebook_id AND t.status='active'
+        WHERE r.notebook_id=? AND c.review_status<>'rejected' GROUP BY r.id ORDER BY strength DESC,r.id
+    """, notebook_id)
+    concept_parents = {}
+    for row in relations:
+        parent, child = row["from_concept_id"], row["to_concept_id"]
+        if row["type"] != "includes" or child in concept_parents:
+            continue
+        if row["strength"] != 3 and not (row["anchored"] and set(concept_sources[parent]).intersection(concept_sources[child])):
+            continue
+        ancestor = parent
+        while ancestor in concept_parents and ancestor != child:
+            ancestor = concept_parents[ancestor]
+        if ancestor != child:
+            concept_parents[child] = parent
+    return concept_sources, concept_parents, relations
+
+
+def project(store, notebook_id, kind, focus, lang, depth_mode):
+    notebook = store.notebook(notebook_id)
+    topics = store.all("SELECT id,name,parent_id FROM topics WHERE notebook_id=? AND status='active' ORDER BY name,id",
+                       notebook_id)
+    notes = store.all("""
+        SELECT c.id,c.names_json, EXISTS (
+            SELECT 1 FROM study_content sc JOIN concept_contents cc ON cc.id=sc.content_id
+            WHERE cc.id=c.preferred_content_id AND cc.origin='extracted' AND cc.review_status='pending'
+        ) AS draft FROM concepts c WHERE c.notebook_id=? AND c.status='active' ORDER BY c.id
+    """, notebook_id)
+    sources = store.all("SELECT id,title FROM sources WHERE notebook_id=? AND status='ready' ORDER BY title,id",
+                        notebook_id)
+    placements = defaultdict(list)
+    for row in store.all("""
+        SELECT tc.concept_id,tc.topic_id FROM topic_concepts tc
+        JOIN topics t ON t.notebook_id=tc.notebook_id AND t.id=tc.topic_id AND t.status='active'
+        JOIN concepts c ON c.notebook_id=tc.notebook_id AND c.id=tc.concept_id AND c.status='active'
+        WHERE tc.notebook_id=? ORDER BY t.name,t.id
+    """, notebook_id):
+        placements[row["concept_id"]].append(row["topic_id"])
+    topic_ids = {row["id"] for row in topics}
+    parents = {
+        row["id"]: row["parent_id"] if row["parent_id"] in topic_ids else "notebook"
+        for row in topics
+    }
+    source_topics = defaultdict(list)
+    for row in store.all("""SELECT ts.source_id,ts.topic_id FROM topic_sources ts
+                           JOIN topics t ON t.id=ts.topic_id AND t.notebook_id=ts.notebook_id
+                           WHERE ts.notebook_id=? AND t.status='active' ORDER BY t.name,t.id""", notebook_id):
+        source_topics[row["source_id"]].append(row["topic_id"])
+    for row in sources:
+        memberships = source_topics[row["id"]]
+        parents[row["id"]] = focus if kind == "topic" and focus in memberships else (
+            memberships[0] if memberships else "unfiled" if kind == "unfiled" else "notebook"
+        )
+    concept_sources, concept_parents, relations = concept_hierarchy(store, notebook_id)
+    note_ids = {row["id"] for row in notes}
+    source_roots = defaultdict(list)
+
+    memberships = {}
+    for row in notes:
+        child = row["id"]
+        parent = concept_parents.get(child)
+        for source in concept_sources[child]:
+            if not parent or source not in concept_sources[parent]:
+                source_roots[source].append(child)
+        containers = placements.get(child) or list(dict.fromkeys(
+            parents[source] for source in concept_sources[child]
+        )) or ["unfiled"]
+        memberships[child] = [parent] if parent else containers
+        if kind == "topic" and focus in placements.get(child, ()) and focus not in memberships[child]:
+            memberships[child].append(focus)
+        parents[child] = focus if kind == "topic" and focus in memberships[child] else memberships[child][0]
+    for row in sources:
+        source = row["id"]
+        memberships[source] = [] if source in source_roots else [parents[source]]
+
+    def cluster(node):
+        seen = {node}
+        while parents.get(node) and parents[node] != "notebook" and parents[node] not in seen:
+            node = parents[node]
+            seen.add(node)
+        return node
+
+    counts = Counter(parents[node_id] for node_id in topic_ids)
+    counts.update(parent for containers in memberships.values() for parent in containers)
+    unfiled_count = counts["unfiled"]
+
+    def node(node_id, node_kind, label, parent, cluster_id, count):
+        return {"id": node_id, "kind": node_kind, "label": label,
+                "parentId": parent, "clusterId": cluster_id, "count": count}
+
+    nodes = {"notebook": node("notebook", "notebook", notebook["name"], None, "notebook",
+                              counts["notebook"] + bool(unfiled_count))}
+    if unfiled_count:
+        nodes["unfiled"] = node("unfiled", "unfiled", "Unfiled" if lang == "en" else "Chưa phân loại",
+                                "notebook", "unfiled", unfiled_count)
+    for row in topics:
+        node_id = row["id"]
+        nodes[node_id] = node(node_id, "topic", row["name"], parents[node_id], cluster(node_id), counts[node_id])
+    for row in sources:
+        node_id = row["id"]
+        label = row["title"]
+        if label.lower().endswith(".pdf"):
+            label = label[:-4].replace("_", " ")
+        nodes[node_id] = node(node_id, "source", label, parents[node_id], cluster(node_id), len(source_roots.get(node_id, ())))
+    for row in notes:
+        node_id = row["id"]
+        nodes[node_id] = node(node_id, "concept", localized(row["names_json"], lang), parents[node_id], cluster(node_id), counts[node_id])
+        if row["draft"]:
+            nodes[node_id]["draft"] = True
+
+    focus_id = kind if kind in ("notebook", "unfiled") else focus
+    require(focus_id in nodes and nodes[focus_id]["kind"] == kind, 404,
+            "NOT_FOUND", "Graph item not found in this notebook.")
+    connections = [{
+        "id": f"relation:{row['id']}", "kind": "relation", "relationId": row["id"],
+        "from": row["from_concept_id"], "to": row["to_concept_id"],
+        "label": localized(row["labels_json"], lang) or row["type"],
+        "directed": row["type"] not in ("alternative", "related"),
+        "tone": {3: "accepted", 2: "pending", 1: "inferred"}[row["strength"]],
+    } for row in relations]
+    seen_suggestions = set()
+    for row in store.all("SELECT DISTINCT from_id,to_id FROM analysis_links WHERE notebook_id=? ORDER BY from_id,to_id",
+                         notebook_id):
+        start, end = sorted(row)
+        if (start, end) not in seen_suggestions and start in nodes and end in nodes:
+            seen_suggestions.add((start, end))
+            connections.append({"id": f"suggestion:{start}:{end}", "kind": "suggestion", "from": start, "to": end})
+
+    by_parent = defaultdict(list)
+    for child, value in nodes.items():
+        for parent in memberships.get(child, [value["parentId"]]):
+            if parent:
+                by_parent[parent].append(child)
+    if kind == "source":
+        by_parent[focus_id] = source_roots.get(focus_id, [])
+    depths = {focus_id: 0}
+    queue = [focus_id]
+    for parent in queue:
+        for child in by_parent[parent]:
+            if kind == "source" and focus_id not in concept_sources[child]:
+                continue
+            if child not in depths:
+                depths[child] = depths[parent] + 1
+                queue.append(child)
+
+    if depth_mode == "all":
+        planned = dict.fromkeys(depths)
+    else:
+        limit = 1 if kind == "source" else 2
+        planned = dict.fromkeys(node_id for node_id, depth in depths.items() if depth <= limit and not (
+            kind in ("notebook", "topic") and nodes[node_id]["kind"] == "concept"
+            and nodes[node_id]["parentId"] in note_ids
+        ))
+
+    hidden_descendants = len(depths) - len(planned)
+    if kind == "source" and source_roots.get(focus_id):
+        planned.pop(focus_id, None)
+
+    relation_pairs = {(edge["from"], edge["to"]) for edge in connections if edge["kind"] == "relation"}
+    hierarchy = []
+    for node_id in planned:
+        value = nodes[node_id]
+        for parent in memberships.get(node_id, [value["parentId"]]):
+            if parent in planned and (parent, node_id) not in relation_pairs:
+                hierarchy.append({"id": f"hierarchy:{parent}:{node_id}", "kind": "hierarchy", "from": parent, "to": node_id})
+    edges = hierarchy + [edge for edge in connections if edge["from"] in planned and edge["to"] in planned]
+    visible = dict.fromkeys(list(planned)[:200])
+    result = {
+        "graphRevision": notebook["graphRevision"], "notebookRevision": notebook["revision"], "focusId": focus_id,
+        "totalNodes": len(planned), "totalEdges": len(edges),
+        "nodes": [{**nodes[node_id], "depth": depths[node_id]} for node_id in visible],
+        "edges": [edge for edge in edges if edge["from"] in visible and edge["to"] in visible][:800],
+    }
+    parent = nodes.get(parents.get(focus_id, "notebook") if kind != "notebook" else None)
+    if parent:
+        result["parent"] = {name: parent[name] for name in ("id", "kind", "label")}
+    if hidden_descendants:
+        result["hiddenDescendants"] = hidden_descendants
+    return result

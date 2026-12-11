@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+node_modules/
+.env
+dist/
+.npm-cache/
+.chronoscribble-python/
+.omniscribe/
+.omniscribe-python/
+# Restore artifacts beside the default and legacy workspaces.
+/.chronoscribble-python.*
+/.omniscribe-python.*
+/.chronoscribble-restore-*/
+.qa-workspace/
+.venv/
+.test-workspace/
+test-results/
+playwright-report/
+*.tsbuildinfo
+/graphify-out/
+/.local-archive/
+/docs/evidence/node-prototype/media/

@@ -1,0 +1,99 @@
+{
+  "recordedAt": "2026-11-10T18:05:02.767Z",
+  "status": "failed",
+  "endpoint": "http://127.0.0.1:11434",
+  "model": "qwen3.5:9b",
+  "repeats": 1,
+  "profile": {
+    "contextTokens": 8192,
+    "outputTokens": 3072,
+    "temperature": 0.2,
+    "think": false
+  },
+  "hardware": {
+    "os": "win32",
+    "release": "10.0.26200",
+    "arch": "x64",
+    "ramBytes": 16893382656,
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+    "gpu": "not measured"
+  },
+  "runtimeWarmColdState": "unverified; this runner does not unload a model used by other applications",
+  "cases": [
+    {
+      "id": "vi",
+      "repeat": 1,
+      "state": "failed",
+      "error": {
+        "code": "EXTRACTION_FAILED",
+        "message": "No chunk passed validation. The source is unchanged; retry after reviewing the model profile.",
+        "requestId": "ab8386b6-71e5-436e-b970-551960245ee1",
+        "retryable": true
+      },
+      "elapsedMs": 380861,
+      "complete": false,
+      "firstPass": false,
+      "goldTermHits": 0,
+      "goldTermCount": 3,
+      "diagnostics": {
+        "modelDigest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+        "runtimeVersion": "0.40.16",
+        "promptHash": "e26d2f71045ca7b706f1ac8bbb83c12c5a88885ac4237998ee1dba2c17d10787",
+        "schemaHash": "83785e6eb390872d8b6ebe1768eba2153cce64a7472efc4d15aa358341c1fc59",
+        "chunks": [
+          {
+            "chunkId": "b17b6b3d-3903-4b20-9c4b-6a7fa1cb7ff2",
+            "code": "INVALID_MODEL_OUTPUT",
+            "message": "/relations/0/label must have 1–6 whitespace-separated words (received 7). Shorten this label without changing its meaning."
+          }
+        ]
+      },
+      "outputs": [],
+      "humanGroundingReview": "pending"
+    }
+  ],
+  "limits": [
+    "Synthetic gold terms measure lexical coverage only; a human must review negation, relation direction and grounding.",
+    "No hardware support matrix or statistically approved quality threshold is established by this run."
+  ],
+  "discovery": {
+    "version": "0.40.16",
+    "installedModels": [
+      {
+        "name": "qwen3.5:9b",
+        "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90"
+      }
+    ]
+  },
+  "runtime": {
+    "version": "0.40.16",
+    "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+    "quantization": "Q4_K_M",
+    "parameterSize": "9.0B",
+    "capabilities": [
+      "completion",
+      "vision",
+      "tools",
+      "thinking"
+    ],
+    "probe": {
+      "kind": "runtime",
+      "reachable": true,
+      "model": "qwen3.5:9b",
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "schemaSmokePassed": true,
+      "nonThinkingSupported": true
+    }
+  },
+  "goldCorpusHash": "0909f2fa35f8566711e9768c952c9cefb16eb15a77ebb9a9412bb82afb179840",
+  "selectedCaseIds": [
+    "vi"
+  ],
+  "metrics": {
+    "samples": 1,
+    "complete": 0,
+    "structuralFirstPass": 0,
+    "groundingPrecision": "not measured: requires human support review",
+    "falseMerge": "not measured by extraction-only runner; canonical mutations require explicit user mapping"
+  }
+}

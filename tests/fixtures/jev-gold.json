@@ -1,0 +1,69 @@
+[
+  {
+    "id": "mqtt-en",
+    "lang": "en",
+    "title": "Routing MQTT messages",
+    "text": "MQTT uses a broker. The broker routes messages to subscribers.",
+    "topics": ["Computer networking", "Data storage", "Programming languages"],
+    "topic": "Computer networking",
+    "concepts": [["MQTT"], ["broker", "message broker"]],
+    "relations": [["MQTT", "uses", "broker", "MQTT uses a broker."]]
+  },
+  {
+    "id": "sqlite-vi",
+    "lang": "vi",
+    "title": "Cấu trúc cơ sở dữ liệu SQLite",
+    "text": "Một cơ sở dữ liệu SQLite có bảng. Bảng lưu các hàng dữ liệu.",
+    "topics": ["An toàn thông tin", "Cơ sở dữ liệu", "Mạng máy tính"],
+    "topic": "Cơ sở dữ liệu",
+    "concepts": [
+      ["cơ sở dữ liệu SQLite", "SQLite"],
+      ["bảng", "bảng dữ liệu"],
+      ["hàng", "hàng dữ liệu"]
+    ],
+    "relations": [
+      ["cơ sở dữ liệu SQLite", "includes", "bảng", "Một cơ sở dữ liệu SQLite có bảng."],
+      ["bảng", "includes", "hàng", "Bảng lưu các hàng dữ liệu."]
+    ]
+  },
+  {
+    "id": "negation-en",
+    "lang": "en",
+    "title": "Dependencies of MQTT",
+    "text": "MQTT does not require HTTP. MQTT uses a broker to route messages.",
+    "topics": ["Computer networking", "Data storage", "Programming languages"],
+    "topic": "Computer networking",
+    "concepts": [["MQTT"], ["HTTP"], ["broker", "message broker"]],
+    "relations": [["MQTT", "uses", "broker", "MQTT uses a broker to route messages."]]
+  },
+  {
+    "id": "mixed-vi",
+    "lang": "vi",
+    "title": "So sánh tên ngôn ngữ lập trình",
+    "text": "C, C++ và C# là ba ngôn ngữ khác nhau. C++ hỗ trợ templates.",
+    "topics": ["Cơ sở dữ liệu", "Mạng máy tính", "Ngôn ngữ lập trình"],
+    "topic": "Ngôn ngữ lập trình",
+    "concepts": [["C"], ["C++"], ["C#"], ["template", "templates", "mẫu"]],
+    "relations": []
+  },
+  {
+    "id": "no-topic-en",
+    "lang": "en",
+    "title": "How yeast is used in dough",
+    "text": "Bread dough uses yeast. Yeast produces carbon dioxide during fermentation.",
+    "topics": ["Computer networking", "Data storage", "Programming languages"],
+    "topic": null,
+    "concepts": [["bread dough", "dough"], ["yeast"], ["fermentation"], ["carbon dioxide", "CO2"]],
+    "relations": [["bread dough", "uses", "yeast", "Bread dough uses yeast."]]
+  },
+  {
+    "id": "empty-vi",
+    "lang": "vi",
+    "title": "Trang phân cách",
+    "text": "Trang 7. Hết phần.",
+    "topics": ["Cơ sở dữ liệu", "Mạng máy tính", "Ngôn ngữ lập trình"],
+    "topic": null,
+    "concepts": [],
+    "relations": []
+  }
+]

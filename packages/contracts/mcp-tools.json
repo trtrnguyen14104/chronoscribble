@@ -1,0 +1,192 @@
+{
+  "phase": "P3",
+  "profile": "local_scoped",
+  "tools": [
+    {
+      "name": "add_source",
+      "requiredAction": "sources:write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "notebookId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000000
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "format": "uri"
+          },
+          "topicId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "targetConceptId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "notebookId",
+          "title",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "resultSchema": {
+        "$ref": "openapi.json#/components/schemas/IngestAccepted"
+      },
+      "sideEffect": "local_source_write_no_automatic_analysis"
+    },
+    {
+      "name": "search_concepts",
+      "requiredAction": "concepts:read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "notebookId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [
+          "notebookId",
+          "query",
+          "limit"
+        ],
+        "additionalProperties": false
+      },
+      "resultSchema": {
+        "$ref": "openapi.json#/components/schemas/ConceptPage"
+      },
+      "sideEffect": "none"
+    },
+    {
+      "name": "get_concept",
+      "requiredAction": "concepts:read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "notebookId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "conceptId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "notebookId",
+          "conceptId"
+        ],
+        "additionalProperties": false
+      },
+      "resultSchema": {
+        "$ref": "domain.schema.json#/$defs/Concept"
+      },
+      "sideEffect": "none"
+    },
+    {
+      "name": "create_diagram",
+      "requiredAction": "diagrams:create",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "notebookId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "request": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "scope": {
+                "$ref": "domain.schema.json#/$defs/Scope"
+              },
+              "template": {
+                "type": "string",
+                "enum": [
+                  "concept_map",
+                  "process",
+                  "comparison"
+                ]
+              },
+              "displayLang": {
+                "type": "string",
+                "enum": [
+                  "vi",
+                  "en"
+                ]
+              },
+              "inputGraphRevision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "goal": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "name",
+              "scope",
+              "template",
+              "displayLang",
+              "inputGraphRevision"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "notebookId",
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "resultSchema": {
+        "$ref": "openapi.json#/components/schemas/DiagramAccepted"
+      },
+      "sideEffect": "local_diagram_job_no_paid_request"
+    },
+    {
+      "name": "get_job",
+      "requiredAction": "jobs:read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": false
+      },
+      "resultSchema": {
+        "$ref": "domain.schema.json#/$defs/Job"
+      },
+      "sideEffect": "none"
+    }
+  ]
+}

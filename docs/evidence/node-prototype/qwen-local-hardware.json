@@ -1,0 +1,37 @@
+{
+  "recordedAt": "2026-11-10T13:03:48.169Z",
+  "os": "win32",
+  "release": "10.0.26200",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+  "ramBytes": 16893382656,
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "adapterRamBytes": 4293918720,
+    "source": "Win32_VideoController; CUDA device verified by Ollama server log"
+  },
+  "modelStore": "D:/Ollama/models",
+  "ollamaVersion": "0.40.16",
+  "residentModels": [
+    {
+      "name": "qwen3.5:9b",
+      "model": "qwen3.5:9b",
+      "size": 6398651921,
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "qwen35",
+        "families": [
+          "qwen35"
+        ],
+        "parameter_size": "9.0B",
+        "quantization_level": "Q4_K_M"
+      },
+      "expires_at": "2026-11-10T20:08:40.2399087+07:00",
+      "size_vram": 1683803339,
+      "context_length": 8192,
+      "runner": "llamacpp"
+    }
+  ],
+  "backgroundLoad": "Development build and automated tests ran on the same machine during this exploratory run; these are not isolated performance measurements."
+}

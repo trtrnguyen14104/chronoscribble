@@ -1,0 +1,351 @@
+{
+  "recordedAt": "2026-11-10T12:57:43.900Z",
+  "status": "interrupted_before_repair_diagnostics_fix",
+  "endpoint": "http://127.0.0.1:11434",
+  "model": "qwen3.5:9b",
+  "repeats": 3,
+  "profile": {
+    "contextTokens": 8192,
+    "outputTokens": 3072,
+    "temperature": 0.2,
+    "think": false
+  },
+  "hardware": {
+    "os": "win32",
+    "release": "10.0.26200",
+    "arch": "x64",
+    "ramBytes": 16893382656,
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+    "gpu": "not measured"
+  },
+  "runtimeWarmColdState": "unverified; this runner does not unload a model used by other applications",
+  "cases": [
+    {
+      "jobId": "45279ffc-6c8b-49a1-b048-bc65e60272ce",
+      "state": "succeeded",
+      "inputLanguage": "en",
+      "sourceText": "MQTT is a lightweight publish/subscribe messaging protocol. MQTT uses a broker. A broker routes messages from publishers to subscribers.",
+      "diagnostics": {
+        "modelDigest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+        "runtimeVersion": "0.40.16",
+        "promptHash": "e26d2f71045ca7b706f1ac8bbb83c12c5a88885ac4237998ee1dba2c17d10787",
+        "schemaHash": "83785e6eb390872d8b6ebe1768eba2153cce64a7472efc4d15aa358341c1fc59",
+        "chunks": [
+          {
+            "chunkId": "aa74a8e6-9af9-415d-90ad-996f85443248",
+            "calls": 1,
+            "repairs": 0,
+            "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+            "runtimeVersion": "0.40.16",
+            "finishReason": "stop",
+            "promptTokens": 1984,
+            "outputTokens": 162,
+            "totalDurationNs": 40120279300,
+            "elapsedMs": 40143
+          }
+        ]
+      },
+      "draft": {
+        "kind": "extraction",
+        "jobId": "45279ffc-6c8b-49a1-b048-bc65e60272ce",
+        "sourceRevisionIds": [
+          "77e2cf02-dff3-48f9-9c42-7e5e2a95f885"
+        ],
+        "chunks": [
+          {
+            "chunkId": "aa74a8e6-9af9-415d-90ad-996f85443248",
+            "output": {
+              "schemaVersion": 2,
+              "lang": "en",
+              "coverage": "complete",
+              "warnings": [],
+              "concepts": [
+                {
+                  "localId": "mqtt_protocol",
+                  "name": "MQTT protocol",
+                  "aliases": [],
+                  "summary": "A lightweight publish/subscribe messaging protocol.",
+                  "contentStatus": "explained",
+                  "evidenceQuotes": [
+                    "MQTT is a lightweight publish/subscribe messaging protocol."
+                  ]
+                },
+                {
+                  "localId": "broker",
+                  "name": "Broker",
+                  "aliases": [],
+                  "summary": "A server that routes messages from publishers to subscribers in MQTT.",
+                  "contentStatus": "explained",
+                  "evidenceQuotes": [
+                    "MQTT uses a broker.",
+                    "A broker routes messages from publishers to subscribers."
+                  ]
+                }
+              ],
+              "relations": [
+                {
+                  "fromLocalId": "mqtt_protocol",
+                  "toLocalId": "broker",
+                  "type": "uses",
+                  "label": "uses a broker",
+                  "origin": "stated",
+                  "evidenceQuotes": [
+                    "MQTT uses a broker."
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "failedChunkIds": [],
+        "complete": true
+      },
+      "error": null
+    },
+    {
+      "jobId": "cc30885c-bd54-4cfb-a341-a163811f802e",
+      "state": "failed",
+      "inputLanguage": "vi",
+      "sourceText": "MQTT là giao thức nhắn tin nhẹ theo mô hình xuất bản/đăng ký. MQTT sử dụng broker. Broker chuyển thông điệp từ bên xuất bản đến bên đăng ký.",
+      "diagnostics": {
+        "modelDigest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+        "runtimeVersion": "0.40.16",
+        "promptHash": "e26d2f71045ca7b706f1ac8bbb83c12c5a88885ac4237998ee1dba2c17d10787",
+        "schemaHash": "83785e6eb390872d8b6ebe1768eba2153cce64a7472efc4d15aa358341c1fc59",
+        "chunks": [
+          {
+            "chunkId": "99242efa-cdf0-412b-ae04-be53506b08e5",
+            "code": "INVALID_MODEL_OUTPUT"
+          }
+        ]
+      },
+      "draft": null,
+      "error": {
+        "code": "EXTRACTION_FAILED",
+        "message": "No chunk passed validation. The source is unchanged; retry after reviewing the model profile.",
+        "requestId": "adacd63f-263b-41e2-9d3f-e7452bce91de",
+        "retryable": true
+      }
+    },
+    {
+      "jobId": "2fbfed36-4ca2-4071-8013-19ea90320abb",
+      "state": "succeeded",
+      "inputLanguage": "vi",
+      "sourceText": "Publish/Subscribe (Xuất bản/Đăng ký) tách bên gửi khỏi bên nhận. MQTT sử dụng mô hình Publish/Subscribe. C, C++ và C# là ba ngôn ngữ khác nhau.",
+      "diagnostics": {
+        "modelDigest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+        "runtimeVersion": "0.40.16",
+        "promptHash": "e26d2f71045ca7b706f1ac8bbb83c12c5a88885ac4237998ee1dba2c17d10787",
+        "schemaHash": "83785e6eb390872d8b6ebe1768eba2153cce64a7472efc4d15aa358341c1fc59",
+        "chunks": [
+          {
+            "chunkId": "8b181382-b453-4e21-8fcf-8c9e467aa1d0",
+            "calls": 1,
+            "repairs": 0,
+            "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+            "runtimeVersion": "0.40.16",
+            "finishReason": "stop",
+            "promptTokens": 2000,
+            "outputTokens": 111,
+            "totalDurationNs": 43697532000,
+            "elapsedMs": 43702
+          }
+        ]
+      },
+      "draft": {
+        "kind": "extraction",
+        "jobId": "2fbfed36-4ca2-4071-8013-19ea90320abb",
+        "sourceRevisionIds": [
+          "2ca2d5c8-188c-426b-b241-6b8d335e1902"
+        ],
+        "chunks": [
+          {
+            "chunkId": "8b181382-b453-4e21-8fcf-8c9e467aa1d0",
+            "output": {
+              "schemaVersion": 2,
+              "lang": "vi",
+              "coverage": "complete",
+              "warnings": [],
+              "concepts": [
+                {
+                  "localId": "pubsub_model",
+                  "name": "Mô hình Publish/Subscribe",
+                  "aliases": [
+                    {
+                      "text": "Xuất bản/Đăng ký",
+                      "lang": "vi"
+                    }
+                  ],
+                  "summary": "Mô hình tách bên gửi khỏi bên nhận, được sử dụng bởi MQTT.",
+                  "contentStatus": "explained",
+                  "evidenceQuotes": [
+                    "Publish/Subscribe (Xuất bản/Đăng ký) tách bên gửi khỏi bên nhận.",
+                    "MQTT sử dụng mô hình Publish/Subscribe."
+                  ]
+                }
+              ],
+              "relations": []
+            }
+          }
+        ],
+        "failedChunkIds": [],
+        "complete": true
+      },
+      "error": null
+    },
+    {
+      "jobId": "b0afc444-8761-4cfc-9bc6-8b72d1130e0f",
+      "state": "succeeded",
+      "inputLanguage": "en",
+      "sourceText": "   12345   \n   ...   ",
+      "diagnostics": {
+        "modelDigest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+        "runtimeVersion": "0.40.16",
+        "promptHash": "e26d2f71045ca7b706f1ac8bbb83c12c5a88885ac4237998ee1dba2c17d10787",
+        "schemaHash": "83785e6eb390872d8b6ebe1768eba2153cce64a7472efc4d15aa358341c1fc59",
+        "chunks": [
+          {
+            "chunkId": "2841e963-d533-4442-9e4e-86c14cb95636",
+            "calls": 1,
+            "repairs": 0,
+            "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+            "runtimeVersion": "0.40.16",
+            "finishReason": "stop",
+            "promptTokens": 1968,
+            "outputTokens": 48,
+            "totalDurationNs": 11207087600,
+            "elapsedMs": 11213
+          }
+        ]
+      },
+      "draft": {
+        "kind": "extraction",
+        "jobId": "b0afc444-8761-4cfc-9bc6-8b72d1130e0f",
+        "sourceRevisionIds": [
+          "2ce27cdc-ec23-42bb-b240-915633dffcf9"
+        ],
+        "chunks": [
+          {
+            "chunkId": "2841e963-d533-4442-9e4e-86c14cb95636",
+            "output": {
+              "schemaVersion": 2,
+              "lang": "en",
+              "coverage": "no_concepts",
+              "warnings": [
+                "The provided chunk text contains only whitespace and ellipsis characters, offering no learning concepts or relationships to extract."
+              ],
+              "concepts": [],
+              "relations": []
+            }
+          }
+        ],
+        "failedChunkIds": [],
+        "complete": true
+      },
+      "error": null
+    },
+    {
+      "jobId": "15ccfa91-a750-495f-9745-c8b3153a2f6e",
+      "state": "succeeded",
+      "inputLanguage": "en",
+      "sourceText": "MQTT does not require HTTP. A publisher sends messages to a broker; a broker forwards messages to subscribers. A broker does not publish messages directly to a database in this example.",
+      "diagnostics": {
+        "modelDigest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+        "runtimeVersion": "0.40.16",
+        "promptHash": "e26d2f71045ca7b706f1ac8bbb83c12c5a88885ac4237998ee1dba2c17d10787",
+        "schemaHash": "83785e6eb390872d8b6ebe1768eba2153cce64a7472efc4d15aa358341c1fc59",
+        "chunks": [
+          {
+            "chunkId": "1da70270-2f6e-4b48-9be8-29cd88fede0b",
+            "calls": 1,
+            "repairs": 0,
+            "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+            "runtimeVersion": "0.40.16",
+            "finishReason": "stop",
+            "promptTokens": 1987,
+            "outputTokens": 370,
+            "totalDurationNs": 103108762300,
+            "elapsedMs": 103112
+          }
+        ]
+      },
+      "draft": {
+        "kind": "extraction",
+        "jobId": "15ccfa91-a750-495f-9745-c8b3153a2f6e",
+        "sourceRevisionIds": [
+          "649884a4-6df1-4ad5-ad8c-c4ccd2bfd84c"
+        ],
+        "chunks": [
+          {
+            "chunkId": "1da70270-2f6e-4b48-9be8-29cd88fede0b",
+            "output": {
+              "schemaVersion": 2,
+              "lang": "en",
+              "coverage": "complete",
+              "warnings": [],
+              "concepts": [
+                {
+                  "localId": "mqtt_protocol",
+                  "name": "MQTT Protocol",
+                  "aliases": [],
+                  "summary": "A messaging protocol that operates independently of HTTP.",
+                  "contentStatus": "explained",
+                  "evidenceQuotes": [
+                    "MQTT does not require HTTP."
+                  ]
+                },
+                {
+                  "localId": "publisher_role",
+                  "name": "Publisher Role",
+                  "aliases": [],
+                  "summary": "An entity that sends messages to a broker.",
+                  "contentStatus": "explained",
+                  "evidenceQuotes": [
+                    "A publisher sends messages to a broker"
+                  ]
+                },
+                {
+                  "localId": "broker_role",
+                  "name": "Broker Role",
+                  "aliases": [],
+                  "summary": "An entity that forwards messages from publishers to subscribers.",
+                  "contentStatus": "explained",
+                  "evidenceQuotes": [
+                    "a broker forwards messages to subscribers"
+                  ]
+                },
+                {
+                  "localId": "database_publishing",
+                  "name": "Database Publishing",
+                  "aliases": [],
+                  "summary": "The action of a broker publishing messages directly to a database.",
+                  "contentStatus": "mentioned_only",
+                  "evidenceQuotes": [
+                    "A broker does not publish messages directly to a database in this example."
+                  ]
+                }
+              ],
+              "relations": []
+            }
+          }
+        ],
+        "failedChunkIds": [],
+        "complete": true
+      },
+      "error": null
+    }
+  ],
+  "limits": [
+    "Synthetic gold terms measure lexical coverage only; a human must review negation, relation direction and grounding.",
+    "No hardware support matrix or statistically approved quality threshold is established by this run."
+  ],
+  "discovery": {
+    "version": "0.40.16",
+    "installedModels": [
+      {
+        "name": "qwen3.5:9b",
+        "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90"
+      }
+    ]
+  }
+}

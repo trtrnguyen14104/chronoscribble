@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "id": "00000000-0000-4000-8000-000000000029",
+  "quizId": "00000000-0000-4000-8000-000000000028",
+  "version": 1,
+  "inputGraphRevision": 1,
+  "sourceRevisionIds": ["00000000-0000-4000-8000-000000000003"],
+  "policyVersion": "fixture-accepted-only-v1",
+  "displayLang": "vi",
+  "createdAt": "2026-11-08T03:00:00Z",
+  "questions": [
+    {
+      "id": "00000000-0000-4000-8000-00000000002a",
+      "type": "single_choice",
+      "prompt": "Theo tài liệu, MQTT sử dụng mô hình nào?",
+      "options": [
+        {
+          "id": "00000000-0000-4000-8000-00000000002b",
+          "label": "Publish/Subscribe"
+        },
+        {
+          "id": "00000000-0000-4000-8000-00000000002c",
+          "label": "Một mô hình không được đoạn nguồn nêu"
+        }
+      ],
+      "correctOptionIds": ["00000000-0000-4000-8000-00000000002b"],
+      "explanation": "Đoạn nguồn nêu MQTT hoạt động dựa trên mô hình Publish/Subscribe.",
+      "evidenceIds": ["00000000-0000-4000-8000-000000000005"],
+      "conceptIds": [
+        "00000000-0000-4000-8000-000000000006",
+        "00000000-0000-4000-8000-000000000007"
+      ],
+      "relationIds": ["00000000-0000-4000-8000-000000000008"]
+    }
+  ]
+}

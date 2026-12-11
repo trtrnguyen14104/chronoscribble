@@ -1,0 +1,6573 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Chronoscribble Local API",
+    "version": "0.2.0",
+    "description": "Runtime contract for the bundled Chronoscribble Windows app."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}/api/v1",
+      "variables": {
+        "port": {
+          "default": "43127",
+          "description": "Illustrative local port, allocated by launcher."
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "localSession": []
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Minimal process health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Minimal process health",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      }
+    },
+    "/session/bootstrap": {
+      "post": {
+        "operationId": "bootstrapSession",
+        "summary": "Exchange one-time launcher token",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Exchange one-time launcher token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "HttpOnly SameSite=Strict app_session; Secure only under HTTPS.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capabilities": {
+      "get": {
+        "operationId": "getCapabilities",
+        "summary": "Available P1 capabilities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Available P1 capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/settings/preferences": {
+      "get": {
+        "operationId": "getPreferences",
+        "summary": "Read local preferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read local preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updatePreferences",
+        "summary": "Update local preferences",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Update local preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks": {
+      "get": {
+        "operationId": "listNotebooks",
+        "summary": "List notebooks",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List notebooks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createNotebook",
+        "summary": "Create notebook",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Create notebook",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Notebook"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNotebook"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}": {
+      "get": {
+        "operationId": "getNotebook",
+        "summary": "Read notebook",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read notebook",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Notebook"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateNotebook",
+        "summary": "Rename notebook or change notebook automation",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rename notebook or change notebook automation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Notebook"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotebookUpdate"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteNotebook",
+        "summary": "Permanently delete a notebook and its contents",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Notebook deleted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/uploads": {
+      "post": {
+        "operationId": "createUpload",
+        "summary": "Create staged upload session",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Create staged upload session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Upload"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/uploads/{uploadId}/content": {
+      "put": {
+        "operationId": "putUploadContent",
+        "summary": "Upload full file bytes",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upload full file bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Upload"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/uploads/{uploadId}/finalize": {
+      "post": {
+        "operationId": "finalizeUpload",
+        "summary": "Finalize bytes and enqueue ingest",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Finalize bytes and enqueue ingest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestAccepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalizeUpload"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/uploads/{uploadId}": {
+      "delete": {
+        "operationId": "cancelUpload",
+        "summary": "Cancel unfinalized upload",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cancel unfinalized upload"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/sources": {
+      "get": {
+        "operationId": "listSources",
+        "summary": "List notebook sources",
+        "description": "Includes the latest analysis state and chunk progress for each source's active revision when available.",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List notebook sources",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTextSource",
+        "summary": "Create text, Markdown or URL-plus-text source",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Create text, Markdown or URL-plus-text source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestAccepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextSourceCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/sources/{sourceId}": {
+      "get": {
+        "operationId": "getSource",
+        "summary": "Read source",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Source"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSource",
+        "summary": "Permanently delete a source and purge dependent content",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Source deleted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/sources/{sourceId}/revisions": {
+      "get": {
+        "operationId": "listSourceRevisions",
+        "summary": "Read immutable source revisions",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read immutable source revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceRevisionPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/sources/{sourceId}/revisions/{sourceRevisionId}/chunks": {
+      "get": {
+        "operationId": "listChunks",
+        "summary": "Read normalized chunks",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "sourceRevisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "description": "Include anchors for accepted concept content supported by accepted evidence in these chunks.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "reviewedConcepts"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read normalized chunks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChunkPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/sources/{sourceId}/revisions/{sourceRevisionId}/content": {
+      "get": {
+        "operationId": "downloadSourceRevision",
+        "summary": "Download original managed source bytes when available",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "sourceRevisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Download original managed source bytes when available",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Content-Disposition": {
+                "description": "Attachment filename is sanitized; no absolute path.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/extractions": {
+      "post": {
+        "operationId": "analyzeSources",
+        "summary": "Analyze a selected source with the configured model",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Analyze a selected source with the configured model",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/topics": {
+      "get": {
+        "operationId": "listTopics",
+        "summary": "List topics",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List topics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTopic",
+        "summary": "Create topic",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Create topic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Topic"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTopic"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/topics/{topicId}": {
+      "get": {
+        "operationId": "getTopic",
+        "summary": "Read topic",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read topic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Topic"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateTopic",
+        "summary": "Update hierarchy or memberships",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Update hierarchy or memberships",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Topic"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTopic"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTopic",
+        "summary": "Delete topic and detach memberships, preserve sources",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Delete topic and detach memberships, preserve sources"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/concepts": {
+      "get": {
+        "operationId": "listConcepts",
+        "summary": "List canonical concepts",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List canonical concepts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createUserConcept",
+        "summary": "Create user-authored concept",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Create user-authored concept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Concept"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserConceptCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/concepts/{conceptId}": {
+      "get": {
+        "operationId": "getConcept",
+        "summary": "Read canonical concept and provenance IDs",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "conceptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read canonical concept and provenance IDs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Concept"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateConcept",
+        "summary": "Update concept display names, aliases or notes",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "conceptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Update concept display names, aliases or notes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Concept"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConceptUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/concepts/{conceptId}/contents/{contentId}/review": {
+      "post": {
+        "operationId": "reviewConceptContent",
+        "summary": "Review semantic support for a content item",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "conceptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "contentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review semantic support for a content item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Concept"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/relations": {
+      "get": {
+        "operationId": "listRelations",
+        "summary": "List canonical relations",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List canonical relations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/relations/{relationId}/claims/{claimId}/review": {
+      "post": {
+        "operationId": "reviewRelationClaim",
+        "summary": "Review relation support independently of quote matching",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "relationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review relation support independently of quote matching",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Relation"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/evidence/{evidenceId}": {
+      "get": {
+        "operationId": "getEvidence",
+        "summary": "Read evidence anchor",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read evidence anchor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Evidence"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/evidence/{evidenceId}/review": {
+      "post": {
+        "operationId": "reviewEvidence",
+        "summary": "Accept or reject interpretation of evidence",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accept or reject interpretation of evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Evidence"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/diagrams": {
+      "get": {
+        "operationId": "listDiagrams",
+        "summary": "List optional diagrams",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List optional diagrams",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagramPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createDiagram",
+        "summary": "Create diagram metadata and enqueue first version preview",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Create diagram metadata and enqueue first version preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagramAccepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagramCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/diagrams/{diagramId}": {
+      "get": {
+        "operationId": "getDiagram",
+        "summary": "Read diagram metadata",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "diagramId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read diagram metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Diagram"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/diagrams/{diagramId}/versions": {
+      "get": {
+        "operationId": "listDiagramVersions",
+        "summary": "List immutable versions",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "diagramId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List immutable versions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagramVersionPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "saveDiagramVersion",
+        "summary": "Validate and save scene as new immutable version",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "diagramId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Validate and save scene as new immutable version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/DiagramVersion"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneSave"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/diagrams/{diagramId}/versions/{diagramVersionId}": {
+      "get": {
+        "operationId": "getDiagramVersion",
+        "summary": "Read one exact immutable scene version",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "diagramId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "diagramVersionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one exact immutable scene version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/DiagramVersion"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/diagrams/{diagramId}/update-preview": {
+      "post": {
+        "operationId": "previewDiagramUpdate",
+        "summary": "Generate preview against current graph, preserve pinned nodes",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "diagramId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Generate preview against current graph, preserve pinned nodes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagramUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/diagrams/{diagramId}/exports": {
+      "post": {
+        "operationId": "exportDiagram",
+        "summary": "Export exact saved version without LLM",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "diagramId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Export exact saved version without LLM",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/search": {
+      "get": {
+        "operationId": "searchNotebook",
+        "summary": "Search local index without inference",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "source",
+                "concept",
+                "topic",
+                "diagram"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search local index without inference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchHitPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/jobs": {
+      "get": {
+        "operationId": "listJobs",
+        "summary": "List persistent jobs",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "notebookId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List persistent jobs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/jobs/{jobId}": {
+      "get": {
+        "operationId": "getJob",
+        "summary": "Read job state",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read job state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/jobs/{jobId}/result": {
+      "get": {
+        "operationId": "getJobResult",
+        "summary": "Read completed typed result; nonterminal returns conflict",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read completed typed result; nonterminal returns conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/jobs/{jobId}/events": {
+      "get": {
+        "operationId": "listJobEvents",
+        "summary": "Read job event cursor",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read job event cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobEventPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/jobs/{jobId}/cancel": {
+      "post": {
+        "operationId": "cancelJob",
+        "summary": "Request cancellation idempotently",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request cancellation idempotently",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/artifacts/{artifactId}/content": {
+      "get": {
+        "operationId": "downloadArtifact",
+        "summary": "Download managed artifact bytes",
+        "parameters": [
+          {
+            "name": "artifactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Download managed artifact bytes",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/backups": {
+      "post": {
+        "operationId": "createBackup",
+        "summary": "Create consistent full local backup",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Create consistent full local backup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/restores/upload": {
+      "post": {
+        "operationId": "uploadRestoreArchive",
+        "summary": "Stage untrusted backup archive",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Stage untrusted backup archive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Artifact"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/restores/validate": {
+      "post": {
+        "operationId": "validateRestore",
+        "summary": "Validate archive in staging without replacing workspace",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Validate archive in staging without replacing workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreValidateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/restores/apply": {
+      "post": {
+        "operationId": "applyRestore",
+        "summary": "Apply previously validated backup under exclusive workspace lock",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Apply previously validated backup under exclusive workspace lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreApplyRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/model": {
+      "get": {
+        "operationId": "getModelSettingsV2",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Analysis state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "enum": [
+                            "openai",
+                            "anthropic",
+                            "gemini"
+                          ]
+                        },
+                        "model": {
+                          "$ref": "#/components/schemas/NativeModelId"
+                        },
+                        "configured": {
+                          "type": "boolean"
+                        },
+                        "jevConfigured": {
+                          "type": "boolean"
+                        },
+                        "useJev": {
+                          "type": "boolean"
+                        },
+                        "autoAnalyze": {
+                          "type": "boolean"
+                        },
+                        "setupRequired": {
+                          "type": "boolean"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "outputTokens": {
+                          "$ref": "#/components/schemas/OutputTokens"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "classifierConnection": {
+                          "$ref": "#/components/schemas/ClassifierConnection"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "model",
+                        "configured",
+                        "jevConfigured",
+                        "useJev",
+                        "autoAnalyze",
+                        "setupRequired",
+                        "verified",
+                        "outputTokens",
+                        "revision"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "const": "openai_compatible"
+                        },
+                        "model": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "pattern": "^[^\\s\\x00-\\x1f\\x7f]*$"
+                        },
+                        "configured": {
+                          "type": "boolean"
+                        },
+                        "jevConfigured": {
+                          "type": "boolean"
+                        },
+                        "useJev": {
+                          "type": "boolean"
+                        },
+                        "autoAnalyze": {
+                          "type": "boolean"
+                        },
+                        "setupRequired": {
+                          "type": "boolean"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "outputTokens": {
+                          "$ref": "#/components/schemas/OutputTokens"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "preset": {
+                          "enum": [
+                            "qwen",
+                            "deepseek",
+                            "openrouter",
+                            "ollama",
+                            "lmstudio",
+                            "custom"
+                          ]
+                        },
+                        "baseUrl": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        },
+                        "allowInsecure": {
+                          "type": "boolean"
+                        },
+                        "schemaSupport": {
+                          "enum": [
+                            "supported",
+                            "unsupported",
+                            "unknown"
+                          ]
+                        },
+                        "apiKeyConfigured": {
+                          "type": "boolean"
+                        },
+                        "requiresApiKey": {
+                          "type": "boolean"
+                        },
+                        "loopback": {
+                          "type": "boolean"
+                        },
+                        "timeoutSeconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 600
+                        },
+                        "coldStartTimeoutSeconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 600
+                        },
+                        "classifierConnection": {
+                          "$ref": "#/components/schemas/ClassifierConnection"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "model",
+                        "configured",
+                        "jevConfigured",
+                        "useJev",
+                        "autoAnalyze",
+                        "setupRequired",
+                        "verified",
+                        "outputTokens",
+                        "revision",
+                        "preset",
+                        "baseUrl",
+                        "allowInsecure",
+                        "schemaSupport",
+                        "apiKeyConfigured",
+                        "requiresApiKey",
+                        "loopback",
+                        "timeoutSeconds",
+                        "coldStartTimeoutSeconds"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "saveModelSettingsV2",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "enum": [
+                          "openai",
+                          "anthropic",
+                          "gemini"
+                        ]
+                      },
+                      "model": {
+                        "$ref": "#/components/schemas/NativeModelId"
+                      },
+                      "apiKey": {
+                        "type": "string",
+                        "maxLength": 1024,
+                        "pattern": "^[!-~]*$"
+                      },
+                      "jevKey": {
+                        "type": "string",
+                        "maxLength": 1024,
+                        "pattern": "^[!-~]*$"
+                      },
+                      "useJev": {
+                        "type": "boolean"
+                      },
+                      "autoAnalyze": {
+                        "type": "boolean"
+                      },
+                      "outputTokens": {
+                        "$ref": "#/components/schemas/OutputTokens"
+                      },
+                      "classifierConnection": {
+                        "$ref": "#/components/schemas/ClassifierConnection"
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "model",
+                      "useJev",
+                      "autoAnalyze"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "const": "openai_compatible"
+                      },
+                      "model": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "pattern": "^[^\\s\\x00-\\x1f\\x7f]*$"
+                      },
+                      "apiKey": {
+                        "type": "string",
+                        "maxLength": 1024,
+                        "pattern": "^[!-~]*$"
+                      },
+                      "jevKey": {
+                        "type": "string",
+                        "maxLength": 1024,
+                        "pattern": "^[!-~]*$"
+                      },
+                      "useJev": {
+                        "type": "boolean"
+                      },
+                      "autoAnalyze": {
+                        "type": "boolean"
+                      },
+                      "outputTokens": {
+                        "$ref": "#/components/schemas/OutputTokens"
+                      },
+                      "preset": {
+                        "enum": [
+                          "qwen",
+                          "deepseek",
+                          "openrouter",
+                          "ollama",
+                          "lmstudio",
+                          "custom"
+                        ]
+                      },
+                      "baseUrl": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      },
+                      "allowInsecure": {
+                        "type": "boolean"
+                      },
+                      "timeoutSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 600
+                      },
+                      "coldStartTimeoutSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 600
+                      },
+                      "classifierConnection": {
+                        "$ref": "#/components/schemas/ClassifierConnection"
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "model",
+                      "useJev",
+                      "autoAnalyze",
+                      "preset",
+                      "baseUrl",
+                      "allowInsecure"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Analysis state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "enum": [
+                            "openai",
+                            "anthropic",
+                            "gemini"
+                          ]
+                        },
+                        "model": {
+                          "$ref": "#/components/schemas/NativeModelId"
+                        },
+                        "configured": {
+                          "type": "boolean"
+                        },
+                        "jevConfigured": {
+                          "type": "boolean"
+                        },
+                        "useJev": {
+                          "type": "boolean"
+                        },
+                        "autoAnalyze": {
+                          "type": "boolean"
+                        },
+                        "setupRequired": {
+                          "type": "boolean"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "outputTokens": {
+                          "$ref": "#/components/schemas/OutputTokens"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "classifierConnection": {
+                          "$ref": "#/components/schemas/ClassifierConnection"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "model",
+                        "configured",
+                        "jevConfigured",
+                        "useJev",
+                        "autoAnalyze",
+                        "setupRequired",
+                        "verified",
+                        "outputTokens",
+                        "revision"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "const": "openai_compatible"
+                        },
+                        "model": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "pattern": "^[^\\s\\x00-\\x1f\\x7f]*$"
+                        },
+                        "configured": {
+                          "type": "boolean"
+                        },
+                        "jevConfigured": {
+                          "type": "boolean"
+                        },
+                        "useJev": {
+                          "type": "boolean"
+                        },
+                        "autoAnalyze": {
+                          "type": "boolean"
+                        },
+                        "setupRequired": {
+                          "type": "boolean"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "outputTokens": {
+                          "$ref": "#/components/schemas/OutputTokens"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "preset": {
+                          "enum": [
+                            "qwen",
+                            "deepseek",
+                            "openrouter",
+                            "ollama",
+                            "lmstudio",
+                            "custom"
+                          ]
+                        },
+                        "baseUrl": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        },
+                        "allowInsecure": {
+                          "type": "boolean"
+                        },
+                        "schemaSupport": {
+                          "enum": [
+                            "supported",
+                            "unsupported",
+                            "unknown"
+                          ]
+                        },
+                        "apiKeyConfigured": {
+                          "type": "boolean"
+                        },
+                        "requiresApiKey": {
+                          "type": "boolean"
+                        },
+                        "loopback": {
+                          "type": "boolean"
+                        },
+                        "timeoutSeconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 600
+                        },
+                        "coldStartTimeoutSeconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 600
+                        },
+                        "classifierConnection": {
+                          "$ref": "#/components/schemas/ClassifierConnection"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "model",
+                        "configured",
+                        "jevConfigured",
+                        "useJev",
+                        "autoAnalyze",
+                        "setupRequired",
+                        "verified",
+                        "outputTokens",
+                        "revision",
+                        "preset",
+                        "baseUrl",
+                        "allowInsecure",
+                        "schemaSupport",
+                        "apiKeyConfigured",
+                        "requiresApiKey",
+                        "loopback",
+                        "timeoutSeconds",
+                        "coldStartTimeoutSeconds"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/model/test": {
+      "post": {
+        "operationId": "testModelSettingsV2",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "name": "automaticImports",
+            "in": "query",
+            "description": "Enable analysis after successful verification. Requires If-Match. On automatically analyzes new imports. Off enables manual analysis only.",
+            "schema": {
+              "type": "string",
+              "enum": ["on", "off"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "classifier": {
+                      "enum": [
+                        "llm",
+                        "jev"
+                      ]
+                    },
+                    "classifierError": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "schemaSupport": {
+                      "enum": [
+                        "supported",
+                        "unsupported",
+                        "unknown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "classifier",
+                    "revision"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/model/setup": {
+      "post": {
+        "operationId": "completeModelSetupV2",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "local",
+                      "ai"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Analysis state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "enum": [
+                            "openai",
+                            "anthropic",
+                            "gemini"
+                          ]
+                        },
+                        "model": {
+                          "$ref": "#/components/schemas/NativeModelId"
+                        },
+                        "configured": {
+                          "type": "boolean"
+                        },
+                        "jevConfigured": {
+                          "type": "boolean"
+                        },
+                        "useJev": {
+                          "type": "boolean"
+                        },
+                        "autoAnalyze": {
+                          "type": "boolean"
+                        },
+                        "setupRequired": {
+                          "type": "boolean"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "outputTokens": {
+                          "$ref": "#/components/schemas/OutputTokens"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "classifierConnection": {
+                          "$ref": "#/components/schemas/ClassifierConnection"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "model",
+                        "configured",
+                        "jevConfigured",
+                        "useJev",
+                        "autoAnalyze",
+                        "setupRequired",
+                        "verified",
+                        "outputTokens",
+                        "revision"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "const": "openai_compatible"
+                        },
+                        "model": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "pattern": "^[^\\s\\x00-\\x1f\\x7f]*$"
+                        },
+                        "configured": {
+                          "type": "boolean"
+                        },
+                        "jevConfigured": {
+                          "type": "boolean"
+                        },
+                        "useJev": {
+                          "type": "boolean"
+                        },
+                        "autoAnalyze": {
+                          "type": "boolean"
+                        },
+                        "setupRequired": {
+                          "type": "boolean"
+                        },
+                        "verified": {
+                          "type": "boolean"
+                        },
+                        "outputTokens": {
+                          "$ref": "#/components/schemas/OutputTokens"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "preset": {
+                          "enum": [
+                            "qwen",
+                            "deepseek",
+                            "openrouter",
+                            "ollama",
+                            "lmstudio",
+                            "custom"
+                          ]
+                        },
+                        "baseUrl": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        },
+                        "allowInsecure": {
+                          "type": "boolean"
+                        },
+                        "schemaSupport": {
+                          "enum": [
+                            "supported",
+                            "unsupported",
+                            "unknown"
+                          ]
+                        },
+                        "apiKeyConfigured": {
+                          "type": "boolean"
+                        },
+                        "requiresApiKey": {
+                          "type": "boolean"
+                        },
+                        "loopback": {
+                          "type": "boolean"
+                        },
+                        "timeoutSeconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 600
+                        },
+                        "coldStartTimeoutSeconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 600
+                        },
+                        "classifierConnection": {
+                          "$ref": "#/components/schemas/ClassifierConnection"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "model",
+                        "configured",
+                        "jevConfigured",
+                        "useJev",
+                        "autoAnalyze",
+                        "setupRequired",
+                        "verified",
+                        "outputTokens",
+                        "revision",
+                        "preset",
+                        "baseUrl",
+                        "allowInsecure",
+                        "schemaSupport",
+                        "apiKeyConfigured",
+                        "requiresApiKey",
+                        "loopback",
+                        "timeoutSeconds",
+                        "coldStartTimeoutSeconds"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/model/models": {
+      "post": {
+        "operationId": "listCompatibleModels",
+        "summary": "Discover native or compatible model IDs",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "enum": [
+                      "openai",
+                      "anthropic",
+                      "gemini"
+                    ]
+                  },
+                  "preset": {
+                    "enum": [
+                      "qwen",
+                      "deepseek",
+                      "openrouter",
+                      "ollama",
+                      "lmstudio",
+                      "custom"
+                    ]
+                  },
+                  "baseUrl": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "allowInsecure": {
+                    "type": "boolean"
+                  },
+                  "apiKey": {
+                    "type": "string",
+                    "maxLength": 1024,
+                    "pattern": "^[!-~]*$"
+                  },
+                  "refresh": {
+                    "type": "boolean"
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "provider"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "preset"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "baseUrl"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "allowInsecure"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "preset",
+                      "baseUrl",
+                      "allowInsecure"
+                    ],
+                    "not": {
+                      "required": [
+                        "provider"
+                      ]
+                    }
+                  }
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Model IDs from the provider or the bundled catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "live",
+                        "cached",
+                        "fallback"
+                      ]
+                    },
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "pattern": "^[^\\s\\x00-\\x1f\\x7f]*$",
+                        "minLength": 1
+                      },
+                      "maxItems": 500
+                    }
+                  },
+                  "required": [
+                    "models",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/model/import-automation": {
+      "get": {
+        "operationId": "getModelImportAutomation",
+        "responses": {
+          "200": {
+            "description": "Automatic analysis authorization for the saved model revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelImportAutomation"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "setModelImportAutomation",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Automatic analysis authorization for the saved model revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelImportAutomation"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/settings/model/usage": {
+      "get": {
+        "operationId": "getModelUsageV2",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Recorded token usage for primary models and Jev",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "enum": [
+                          "openai",
+                          "anthropic",
+                          "gemini",
+                          "openai_compatible",
+                          "jev"
+                        ]
+                      },
+                      "model": {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      "inputTokens": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "outputTokens": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "requests": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unreported": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "preset": {
+                        "enum": [
+                          "qwen",
+                          "deepseek",
+                          "openrouter",
+                          "ollama",
+                          "lmstudio",
+                          "custom",
+                          "typesafe",
+                          "vercel",
+                          "cloudflare",
+                          "aimlapi"
+                        ]
+                      },
+                      "baseUrl": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "model",
+                      "inputTokens",
+                      "outputTokens",
+                      "requests",
+                      "unreported"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/changes": {
+      "get": {
+        "operationId": "listKnowledgeChanges",
+        "summary": "listKnowledgeChanges",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "openapi.json#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "openapi.json#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "listKnowledgeChanges",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeChangePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "openapi.json#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/evidence/{evidenceId}/location": {
+      "get": {
+        "operationId": "getEvidenceLocation",
+        "summary": "getEvidenceLocation",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "getEvidenceLocation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceLocation"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "openapi.json#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/concept-lookup": {
+      "get": {
+        "operationId": "lookupSourceConcept",
+        "summary": "lookupSourceConcept",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "chunkId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "lookupSourceConcept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptLookup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "openapi.json#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/diagrams/{diagramId}/promote": {
+      "post": {
+        "operationId": "promoteDiagramPreview",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "diagramId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "$ref": "domain.schema.json#/$defs/Id"
+                  }
+                },
+                "required": [
+                  "jobId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Promote reviewed update preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/DiagramVersion"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/diagrams/{diagramId}/layout": {
+      "post": {
+        "operationId": "layoutDiagramScene",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "diagramId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scene": {
+                    "$ref": "domain.schema.json#/$defs/Scene"
+                  }
+                },
+                "required": [
+                  "scene"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Promote reviewed update preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Scene"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/graph/projection": {
+      "get": {
+        "operationId": "getKnowledgeGraph",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "notebook",
+                "topic",
+                "concept",
+                "unfiled",
+                "source"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "vi",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "depth",
+            "in": "query",
+            "description": "Limited returns the main branches or the selected concept with its first two descendant levels.",
+            "schema": {
+              "enum": [
+                "limited",
+                "all"
+              ],
+              "default": "limited"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bounded knowledge graph projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "graphRevision": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "notebookRevision": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "focusId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "parent": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string", "minLength": 1 },
+                        "kind": { "enum": ["notebook", "topic", "concept", "unfiled", "source"] },
+                        "label": { "type": "string" }
+                      },
+                      "required": ["id", "kind", "label"],
+                      "additionalProperties": false
+                    },
+                    "totalNodes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "totalEdges": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "hiddenDescendants": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "nodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "kind": {
+                            "enum": [
+                              "notebook",
+                              "topic",
+                              "concept",
+                              "unfiled",
+                              "source"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "parentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "clusterId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "draft": {"type":"boolean"},
+                          "depth": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "label",
+                          "parentId",
+                          "clusterId",
+                          "count"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 200
+                    },
+                    "edges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "kind": {
+                            "enum": [
+                              "hierarchy",
+                              "relation",
+                              "suggestion",
+                              "aggregate"
+                            ]
+                          },
+                          "from": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "to": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "relationId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "tone": {
+                            "enum": [
+                              "accepted",
+                              "pending",
+                              "inferred"
+                            ]
+                          },
+                          "directed": {
+                            "type": "boolean"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "from",
+                          "to"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 800
+                    }
+                  },
+                  "required": [
+                    "graphRevision",
+                    "notebookRevision",
+                    "focusId",
+                    "totalNodes",
+                    "totalEdges",
+                    "nodes",
+                    "edges"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/graph/relations/{relationId}": {
+      "get": {
+        "operationId": "getGraphRelation",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "relationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Relation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/tree": {
+      "get": {
+        "operationId": "getKnowledgeTree",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notebook folders, placements and source-backed note hierarchy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "graphRevision": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "format": "uuid" },
+                          "parentId": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                          },
+                          "sourceId": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                          }
+                        },
+                        "required": ["id", "parentId", "sourceId"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "folders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "parentId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "parentId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "placements": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "folderId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "noteId": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "folderId",
+                          "noteId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fromId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "toId": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "fromId",
+                          "toId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "graphRevision",
+                    "folders",
+                    "placements",
+                    "links"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/sources/{sourceId}/analysis": {
+      "get": {
+        "operationId": "getSourceAnalysis",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "anyOf": [
+                        {
+                          "$ref": "domain.schema.json#/$defs/Job"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "canAnalyze": {
+                      "type": "boolean"
+                    },
+                    "canRecoverStructure": {
+                      "type": "boolean"
+                    },
+                    "sourceDrafts": { "type": "boolean" },
+                    "sourceDraftsOutdated": { "type": "boolean" },
+                    "ambiguousRelations": { "type": "integer", "minimum": 0 },
+                    "draftOutline": {
+                      "$ref": "#/components/schemas/DraftSourceOutline"
+                    },
+                    "blockedReason": {
+                      "$ref": "#/components/schemas/AnalysisBlockReason"
+                    },
+                    "changeId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "conceptId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "classifier": {
+                      "enum": [
+                        "llm",
+                        "jev"
+                      ]
+                    },
+                    "classifierFallback": {
+                      "type": "boolean"
+                    },
+                    "reviewable": {
+                      "type": "boolean"
+                    },
+                    "estimate": {
+                      "type": "object",
+                      "required": [
+                        "chunks",
+                        "inputTokens",
+                        "outputTokens",
+                        "confirmationRequired",
+                        "remote"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "chunks": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "inputTokens": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "outputTokens": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "remote": { "type": "boolean" },
+                        "confirmationRequired": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "replacing": {
+                      "type": "boolean"
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "chunkId",
+                          "index",
+                          "code",
+                          "sections"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "chunkId": {
+                            "$ref": "domain.schema.json#/$defs/Id"
+                          },
+                          "index": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "sections": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "job",
+                    "canAnalyze"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/extractions/{jobId}/commit": {
+      "post": {
+        "operationId": "commitExtraction",
+        "summary": "Save reviewed concepts, source quotes and relationships",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "chunks"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "chunks": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 32,
+                    "propertyNames": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "conceptIds",
+                        "relationIndexes"
+                      ],
+                      "properties": {
+                        "conceptIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_]{1,40}$"
+                          },
+                          "maxItems": 25,
+                          "uniqueItems": true,
+                          "minItems": 1
+                        },
+                        "relationIndexes": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 39
+                          },
+                          "maxItems": 40,
+                          "uniqueItems": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved graph revisions and IDs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/sources/{sourceId}/analysis/retry": {
+      "post": {
+        "operationId": "retryStudyAnalysis",
+        "summary": "Retry incomplete chunks or recover source-only drafts",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmEstimate": {
+                    "type": "boolean"
+                  },
+                  "sourceOnly": { "type": "boolean", "description": "Publish draft headings and table entries from the saved source without calling a model." }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Retry incomplete chunks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/sources/{sourceId}/analysis/reanalyze": {
+      "post": {
+        "operationId": "restartStudyAnalysis",
+        "summary": "Reanalyze the saved source and replace completed chunks",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Csrf"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmEstimate": {
+                    "type": "boolean"
+                  },
+                  "structureOptions": {
+                    "$ref": "#/components/schemas/StructureOptions"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Reanalyze the saved source and replace completed chunks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "domain.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "localSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "app_session"
+      }
+    },
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "properties": {
+          "coreReady": {
+            "type": "boolean"
+          },
+          "appVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "schemaVersion": {
+            "const": 2
+          }
+        },
+        "required": [
+          "coreReady",
+          "appVersion",
+          "schemaVersion"
+        ],
+        "additionalProperties": false
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "csrfToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "owner": {
+            "const": "local_owner"
+          },
+          "expiresAt": {
+            "$ref": "domain.schema.json#/$defs/Time"
+          }
+        },
+        "required": [
+          "csrfToken",
+          "owner",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "Capabilities": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "const": "P1"
+          },
+          "localOnly": {
+            "const": true,
+            "description": "The workspace and core operations run locally. Analysis can use a separately authorized remote model endpoint."
+          },
+          "sourceKinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pdf",
+                "markdown",
+                "text",
+                "url"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true
+          },
+          "quiz": {
+            "const": false
+          },
+          "agentConnector": {
+            "const": false
+          },
+          "paidService": {
+            "const": false
+          },
+          "ocr": {
+            "const": false
+          },
+          "runtimeAvailable": {
+            "type": "boolean",
+            "description": "The Python worker and a verified supported model connection with document analysis permission are available."
+          }
+        },
+        "required": [
+          "phase",
+          "localOnly",
+          "sourceKinds",
+          "quiz",
+          "agentConnector",
+          "paidService",
+          "ocr",
+          "runtimeAvailable"
+        ],
+        "additionalProperties": false
+      },
+      "Preferences": {
+        "type": "object",
+        "properties": {
+          "uiLang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ]
+          },
+          "outputLang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en",
+              "auto"
+            ]
+          },
+          "autoAnalyze": {
+            "type": "boolean"
+          },
+          "autoGroup": {
+            "type": "boolean"
+          },
+          "autoCreateTopics": {
+            "type": "boolean"
+          },
+          "allowInferred": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "uiLang",
+          "outputLang",
+          "autoAnalyze",
+          "autoGroup",
+          "autoCreateTopics",
+          "allowInferred",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "autoCreateTopics": {
+                  "const": true
+                }
+              },
+              "required": [
+                "autoCreateTopics"
+              ]
+            },
+            "then": {
+              "properties": {
+                "autoGroup": {
+                  "const": true
+                }
+              }
+            }
+          }
+        ]
+      },
+      "PreferencesUpdate": {
+        "type": "object",
+        "properties": {
+          "uiLang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ]
+          },
+          "outputLang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en",
+              "auto"
+            ]
+          },
+          "autoAnalyze": {
+            "type": "boolean"
+          },
+          "autoGroup": {
+            "type": "boolean"
+          },
+          "autoCreateTopics": {
+            "type": "boolean"
+          },
+          "allowInferred": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "CreateNotebook": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "NotebookUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "automation": {
+            "$ref": "domain.schema.json#/$defs/Automation"
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "UploadCreate": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "mediaType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "$ref": "domain.schema.json#/$defs/Hash"
+          },
+          "topicId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "targetSourceId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "targetConceptId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "fileName",
+          "mediaType",
+          "byteSize"
+        ],
+        "additionalProperties": false
+      },
+      "FinalizeUpload": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "$ref": "domain.schema.json#/$defs/Hash"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "IngestAccepted": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "domain.schema.json#/$defs/Source"
+          },
+          "job": {
+            "$ref": "domain.schema.json#/$defs/Job"
+          }
+        },
+        "required": [
+          "source",
+          "job"
+        ],
+        "additionalProperties": false
+      },
+      "TextSourceCreate": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "markdown",
+              "url"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000000
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "format": "uri"
+          },
+          "topicIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "targetConceptId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "text",
+          "topicIds"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "url"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "required": [
+                "url"
+              ]
+            }
+          }
+        ]
+      },
+      "AnalyzeRequest": {
+        "type": "object",
+        "properties": {
+          "sourceIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 1,
+            "maxItems": 1,
+            "uniqueItems": true
+          },
+          "outputLang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en",
+              "auto"
+            ]
+          },
+          "allowInferred": {
+            "type": "boolean"
+          },
+          "confirmEstimate": {
+            "type": "boolean"
+          },
+          "structureOptions": {
+            "$ref": "#/components/schemas/StructureOptions"
+          }
+        },
+        "required": [
+          "sourceIds",
+          "outputLang",
+          "allowInferred"
+        ],
+        "additionalProperties": false
+      },
+      "StructureOptions": {
+        "description": "Explicit permission for this run to send bounded source excerpts to the configured classifier.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "extractConcepts": { "type": "boolean" },
+          "suggestConcepts": { "type": "boolean" },
+          "rewriteSummaries": { "type": "boolean" }
+        },
+        "if": {
+          "required": ["rewriteSummaries"],
+          "properties": { "rewriteSummaries": { "const": true } }
+        },
+        "then": {
+          "required": ["suggestConcepts"],
+          "properties": { "suggestConcepts": { "const": true } }
+        }
+      },
+      "DraftSourceOutline": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sourceRevisionId", "entries", "warnings"],
+        "properties": {
+          "sourceRevisionId": { "$ref": "domain.schema.json#/$defs/Id" },
+          "warnings": { "type": "array", "items": { "type": "string" } },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "parentId", "label", "chunkId", "start", "end", "origin", "needsReview"],
+              "properties": {
+                "id": { "type": "string" },
+                "parentId": { "type": ["string", "null"] },
+                "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "chunkId": { "$ref": "domain.schema.json#/$defs/Id" },
+                "start": { "type": "integer", "minimum": 0 },
+                "end": { "type": "integer", "minimum": 1 },
+                "origin": { "enum": ["source", "jev"] },
+                "needsReview": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      },
+      "CreateTopic": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "parentId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "sourceIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "conceptIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 1000,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "name",
+          "sourceIds",
+          "conceptIds"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateTopic": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "$ref": "domain.schema.json#/$defs/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sourceIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "conceptIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 1000,
+            "uniqueItems": true
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "UserConceptCreate": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "$ref": "domain.schema.json#/$defs/LocalizedText"
+          },
+          "userNote": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 20000
+          },
+          "contentStatus": {
+            "const": "mentioned_only"
+          },
+          "mention": {
+            "type": "object",
+            "properties": {
+              "chunkId": {
+                "$ref": "domain.schema.json#/$defs/Id"
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "chunkId",
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "names",
+          "userNote",
+          "contentStatus"
+        ],
+        "additionalProperties": false
+      },
+      "ConceptUpdate": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "$ref": "domain.schema.json#/$defs/LocalizedText"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Alias"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "userNote": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 20000
+          },
+          "preferredContentId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "suggestedSourceIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "summaryLang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ]
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "ReviewRequest": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "additionalProperties": false
+      },
+      "DiagramCreate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "scope": {
+            "$ref": "domain.schema.json#/$defs/Scope"
+          },
+          "template": {
+            "type": "string",
+            "enum": [
+              "concept_map",
+              "process",
+              "comparison"
+            ]
+          },
+          "displayLang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ]
+          },
+          "inputGraphRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "name",
+          "scope",
+          "template",
+          "displayLang",
+          "inputGraphRevision"
+        ],
+        "additionalProperties": false
+      },
+      "DiagramAccepted": {
+        "type": "object",
+        "properties": {
+          "diagram": {
+            "$ref": "domain.schema.json#/$defs/Diagram"
+          },
+          "job": {
+            "$ref": "domain.schema.json#/$defs/Job"
+          }
+        },
+        "required": [
+          "diagram",
+          "job"
+        ],
+        "additionalProperties": false
+      },
+      "SceneSave": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "$ref": "domain.schema.json#/$defs/Scene"
+          },
+          "inputGraphRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sourceRevisionIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 1000,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "scene",
+          "inputGraphRevision",
+          "sourceRevisionIds"
+        ],
+        "additionalProperties": false
+      },
+      "DiagramUpdate": {
+        "type": "object",
+        "properties": {
+          "inputGraphRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "preservePinned": {
+            "const": true
+          }
+        },
+        "required": [
+          "inputGraphRevision",
+          "preservePinned"
+        ],
+        "additionalProperties": false
+      },
+      "ExportRequest": {
+        "type": "object",
+        "properties": {
+          "diagramVersionId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "svg",
+              "png"
+            ]
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 4
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "white",
+              "transparent"
+            ]
+          }
+        },
+        "required": [
+          "diagramVersionId",
+          "format",
+          "scale",
+          "background"
+        ],
+        "additionalProperties": false
+      },
+      "Artifact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "mediaType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "$ref": "domain.schema.json#/$defs/Hash"
+          },
+          "createdAt": {
+            "$ref": "domain.schema.json#/$defs/Time"
+          }
+        },
+        "required": [
+          "id",
+          "mediaType",
+          "byteSize",
+          "sha256",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "ExtractionChunkResult": {
+        "type": "object",
+        "properties": {
+          "chunkId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "output": {
+            "$ref": "extraction.schema.json"
+          },
+          "blockedConceptIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25,
+            "uniqueItems": true
+          },
+          "blockedRelationIndexes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 39
+            },
+            "maxItems": 40,
+            "uniqueItems": true
+          },
+          "quoteLocations": {
+            "type": "array",
+            "maxItems": 260,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "proposed",
+                "quote",
+                "start",
+                "end",
+                "matchStatus"
+              ],
+              "properties": {
+                "proposed": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1200
+                },
+                "quote": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1200
+                },
+                "start": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "end": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "matchStatus": {
+                  "enum": [
+                    "exact",
+                    "normalized"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "chunkId",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "ModelImportAutomation": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "enabled",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "AnalysisBlockReason": {
+        "enum": [
+          "worker_unavailable",
+          "unsupported_provider",
+          "model_not_configured",
+          "model_not_verified",
+          "document_access_required"
+        ]
+      },
+      "ExtractionDraft": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "extraction"
+          },
+          "jobId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "sourceRevisionIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 1,
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "chunks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtractionChunkResult"
+            },
+            "minItems": 0,
+            "maxItems": 10000
+          },
+          "failedChunkIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 10000,
+            "uniqueItems": true
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "classifier": {
+            "enum": [
+              "llm",
+              "jev"
+            ]
+          },
+          "classifierFallback": {
+            "type": "boolean"
+          },
+          "topicSuggestion": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "domain.schema.json#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "kind",
+          "jobId",
+          "sourceRevisionIds",
+          "chunks",
+          "failedChunkIds",
+          "complete"
+        ],
+        "additionalProperties": false
+      },
+      "RuntimeProbe": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "runtime"
+          },
+          "reachable": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "digest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "schemaSmokePassed": {
+            "type": "boolean"
+          },
+          "nonThinkingSupported": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "reachable",
+          "model",
+          "schemaSmokePassed",
+          "nonThinkingSupported"
+        ],
+        "additionalProperties": false,
+        "deprecated": true,
+        "description": "Historical Ollama native DTO retained for the portable domain contract. Active model settings are served at /settings/model."
+      },
+      "ArtifactResult": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "artifact"
+          },
+          "artifact": {
+            "$ref": "#/components/schemas/Artifact"
+          }
+        },
+        "required": [
+          "kind",
+          "artifact"
+        ],
+        "additionalProperties": false
+      },
+      "DiagramResult": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "diagram"
+          },
+          "version": {
+            "$ref": "domain.schema.json#/$defs/DiagramVersion"
+          }
+        },
+        "required": [
+          "kind",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "IngestResult": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "ingest"
+          },
+          "source": {
+            "$ref": "domain.schema.json#/$defs/Source"
+          }
+        },
+        "required": [
+          "kind",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "MutationResult": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "mutation"
+          },
+          "graphRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "affectedIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 100000,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "kind",
+          "graphRevision",
+          "affectedIds"
+        ],
+        "additionalProperties": false
+      },
+      "RestoreValidation": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "restore_validation"
+          },
+          "confirmationToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "manifestHash": {
+            "$ref": "domain.schema.json#/$defs/Hash"
+          },
+          "notebookCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sourceCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "kind",
+          "confirmationToken",
+          "manifestHash",
+          "notebookCount",
+          "sourceCount",
+          "warnings"
+        ],
+        "additionalProperties": false
+      },
+      "RestoreApplied": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "restore_applied"
+          },
+          "notebookCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "workspaceGeneration": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "requiresReload": {
+            "const": true
+          }
+        },
+        "required": [
+          "kind",
+          "notebookCount",
+          "workspaceGeneration",
+          "requiresReload"
+        ],
+        "additionalProperties": false
+      },
+      "JobResult": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ExtractionDraft"
+          },
+          {
+            "$ref": "#/components/schemas/RuntimeProbe"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactResult"
+          },
+          {
+            "$ref": "#/components/schemas/DiagramResult"
+          },
+          {
+            "$ref": "#/components/schemas/IngestResult"
+          },
+          {
+            "$ref": "#/components/schemas/MutationResult"
+          },
+          {
+            "$ref": "#/components/schemas/RestoreValidation"
+          },
+          {
+            "$ref": "#/components/schemas/RestoreApplied"
+          },
+          {
+            "$ref": "#/components/schemas/StudyAnalysisResult"
+          }
+        ]
+      },
+      "SearchHit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "entityType": {
+            "type": "string",
+            "enum": [
+              "source",
+              "concept",
+              "topic",
+              "diagram"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "snippet": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1000
+          },
+          "indexGraphRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "entityType",
+          "title",
+          "snippet",
+          "indexGraphRevision"
+        ],
+        "additionalProperties": false
+      },
+      "BackupRequest": {
+        "type": "object",
+        "properties": {
+          "includeRawSources": {
+            "const": true
+          }
+        },
+        "required": [
+          "includeRawSources"
+        ],
+        "additionalProperties": false
+      },
+      "RestoreValidateRequest": {
+        "type": "object",
+        "properties": {
+          "uploadArtifactId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "uploadArtifactId"
+        ],
+        "additionalProperties": false
+      },
+      "RestoreApplyRequest": {
+        "type": "object",
+        "properties": {
+          "validationJobId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "confirmationToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "manifestHash": {
+            "$ref": "domain.schema.json#/$defs/Hash"
+          }
+        },
+        "required": [
+          "validationJobId",
+          "confirmationToken",
+          "manifestHash"
+        ],
+        "additionalProperties": false
+      },
+      "NotebookPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Notebook"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "SourcePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Source"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "TopicPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Topic"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "ConceptPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Concept"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "graphRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "graphRevision"
+        ],
+        "additionalProperties": false
+      },
+      "RelationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Relation"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "DiagramPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Diagram"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "JobPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Job"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "JobEventPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/JobEvent"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "SourceRevisionPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/SourceRevision"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "ChunkPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Chunk"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "DiagramVersionPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/DiagramVersion"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "SearchHitPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "graphRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "indexGraphRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "graphRevision",
+          "indexGraphRevision"
+        ],
+        "additionalProperties": false
+      },
+      "KnowledgeChange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "kind": {
+            "enum": [
+              "extraction",
+              "split",
+              "review",
+              "undo",
+              "other"
+            ]
+          },
+          "graphRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "$ref": "domain.schema.json#/$defs/Time"
+          },
+          "redacted": {
+            "type": "boolean"
+          },
+          "undone": {
+            "type": "boolean"
+          },
+          "canSplit": {
+            "type": "boolean"
+          },
+          "sourceTitles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "minItems": 0,
+            "maxItems": 1000
+          },
+          "identityPlanId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "graphRevision",
+          "createdAt",
+          "redacted",
+          "undone",
+          "canSplit",
+          "sourceTitles"
+        ],
+        "additionalProperties": false
+      },
+      "KnowledgeChangePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeChange"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "SourceLocation": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "sourceRevisionId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "chunkId": {
+            "$ref": "domain.schema.json#/$defs/Id"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "isActiveRevision": {
+            "type": "boolean"
+          },
+          "pdf": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "page"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "box": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "sourceId",
+          "sourceRevisionId",
+          "chunkId",
+          "start",
+          "end",
+          "isActiveRevision"
+        ],
+        "additionalProperties": false
+      },
+      "ConceptLookup": {
+        "type": "object",
+        "properties": {
+          "occurrenceConceptIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "candidateConceptIds": {
+            "type": "array",
+            "items": {
+              "$ref": "domain.schema.json#/$defs/Id"
+            },
+            "minItems": 0,
+            "maxItems": 1000,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "occurrenceConceptIds",
+          "candidateConceptIds"
+        ],
+        "additionalProperties": false
+      },
+      "NativeModelId": {
+        "type": "string",
+        "maxLength": 150,
+        "pattern": "^[a-zA-Z0-9_.:-]*$"
+      },
+      "OutputTokens": {
+        "type": "integer",
+        "minimum": 1024,
+        "maximum": 32768
+      },
+      "ClassifierConnection": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "preset": {
+                "const": "typesafe"
+              },
+              "model": {
+                "enum": [
+                  "jev-latest"
+                ]
+              }
+            },
+            "required": [
+              "preset",
+              "model"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "preset": {
+                "const": "vercel"
+              },
+              "model": {
+                "enum": [
+                  "typesafe-ai/jev",
+                  "typesafe-ai/jev-1.14.0"
+                ]
+              }
+            },
+            "required": [
+              "preset",
+              "model"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "preset": {
+                "const": "cloudflare"
+              },
+              "model": {
+                "enum": [
+                  "typesafe/jev",
+                  "typesafe/jev-1.14.0"
+                ]
+              },
+              "accountId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[a-fA-F0-9]{32}$"
+              }
+            },
+            "required": [
+              "preset",
+              "model",
+              "accountId"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "preset": {
+                "const": "openrouter"
+              },
+              "model": {
+                "enum": [
+                  "jev-latest"
+                ]
+              }
+            },
+            "required": [
+              "preset",
+              "model"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "preset": {
+                "const": "aimlapi"
+              },
+              "model": {
+                "enum": [
+                  "typesafe/jev",
+                  "typesafe/jev-1.14",
+                  "typesafe/jev-1.13"
+                ]
+              }
+            },
+            "required": [
+              "preset",
+              "model"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "preset": {
+                "const": "custom"
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^[^\\s\\x00-\\x1f\\x7f]*$"
+              },
+              "baseUrl": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^(?:\\/(?!(?:\\.{1,2})(?:\\/|$))[a-zA-Z0-9._~-]+)+$"
+              }
+            },
+            "required": [
+              "preset",
+              "model",
+              "baseUrl"
+            ]
+          }
+        ]
+      },
+      "StudyAnalysisResult": {
+        "type": "object",
+        "required": [
+          "kind",
+          "complete"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "studyAnalysis"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "structureWarnings": { "type": "array", "items": { "type": "string" } },
+          "ambiguousRelations": { "type": "integer", "minimum": 0 },
+          "classifier": {
+            "enum": [
+              "llm",
+              "jev"
+            ]
+          },
+          "classifierFallback": {
+            "type": "boolean"
+          },
+          "topicSuggestion": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "domain.schema.json#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "Csrf": {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "IfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "Idempotency": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 50
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Structured error; see docs/10-api-contract.md for code/status mapping.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "domain.schema.json#/$defs/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}
