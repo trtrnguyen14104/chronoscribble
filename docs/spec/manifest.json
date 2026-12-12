@@ -1,0 +1,123 @@
+{
+  "bundleVersion": "0.1",
+  "documentDate": "2026-12-11",
+  "status": "provisional_target_specification",
+  "hashPolicy": "SHA-256 of source files within docs/spec, excluding manifest.json. Contracts and fixtures are validated at their canonical paths.",
+  "files": [
+    {
+      "path": "00-control-decisions-glossary.md",
+      "bytes": 7863,
+      "sha256": "306b9b6bf4b3c29412b78d26312582f2401f0a8aad7a543ffe8d5d69474266a2"
+    },
+    {
+      "path": "01-product-requirements.md",
+      "bytes": 9104,
+      "sha256": "36ea36648635f7f7d0148bfbb1eb05551a3e515707bcfe95337f7c917df1769a"
+    },
+    {
+      "path": "02-user-journeys-ux.md",
+      "bytes": 12126,
+      "sha256": "6f280bfb421868bae02677ff8216ca8a52552ca31dc26f33b4e3691c7f7571e9"
+    },
+    {
+      "path": "03-system-architecture.md",
+      "bytes": 10298,
+      "sha256": "1a28dd44024a7d4cf7471cde1ce7ba2b7b722de5d7cbb6e1d24dda952f49da4c"
+    },
+    {
+      "path": "04-domain-data-model.md",
+      "bytes": 11737,
+      "sha256": "ce3a1d2389d97f5eeed2761a895410ada1e5c070832dfbdb9af8dc66b7073468"
+    },
+    {
+      "path": "05-ingestion-provenance.md",
+      "bytes": 7467,
+      "sha256": "c8b8ba3ac8afdee0df85158df575db69e3c9a4dc537294db66660008d420dd1c"
+    },
+    {
+      "path": "06-qwen-extraction.md",
+      "bytes": 13468,
+      "sha256": "13ce9340f7a48a77a77a25fa6c908b9078fc80162475e7f45e9ef2216ef54e5c"
+    },
+    {
+      "path": "07-entity-resolution.md",
+      "bytes": 8726,
+      "sha256": "7c1b6eb10d8b1dea83d45c2c06b19f0cc0f193095d2ff73f93c849856fa56cfa"
+    },
+    {
+      "path": "08-diagrams-render-export.md",
+      "bytes": 7862,
+      "sha256": "c9f7225cf4b179c330cd69ae9d0d85705957bd360d9ddd86f17d47a5e16e6c9a"
+    },
+    {
+      "path": "09-i18n-learning-quiz.md",
+      "bytes": 6319,
+      "sha256": "b87bbc55842ad5840bb19ce173a87bb09ca607d5b8795b43621f5806f5000260"
+    },
+    {
+      "path": "10-api-contract.md",
+      "bytes": 13694,
+      "sha256": "994935437a4b4d0fc33a4534947969011907801ed15a519e767c5dc8efb0b480"
+    },
+    {
+      "path": "11-jobs-consistency.md",
+      "bytes": 5250,
+      "sha256": "8dfe177eda2f102421026a017fdc15e33f792cd5360b6668c3ed7b374506c087"
+    },
+    {
+      "path": "12-security-privacy.md",
+      "bytes": 6038,
+      "sha256": "f432f125d8e8085d65e432d633c216778331c44ba7c16973115da043e24e03cd"
+    },
+    {
+      "path": "13-deployment-operations.md",
+      "bytes": 6552,
+      "sha256": "af6f95830349677b1d50a6bba86933cac8a6011f7b9faf32c40416692360c84b"
+    },
+    {
+      "path": "14-open-source-commercial.md",
+      "bytes": 3700,
+      "sha256": "fb7314112ca90261bca93383981417534fb6c038d85c62f6b2b44e90af9d8b42"
+    },
+    {
+      "path": "15-delivery-plan.md",
+      "bytes": 6160,
+      "sha256": "62abb305bac9971dc1a0f05651c531201d4e7c90b19d9180d2c1ddba81d7ca97"
+    },
+    {
+      "path": "16-acceptance-testing.md",
+      "bytes": 12700,
+      "sha256": "76a1505e611473466f925e026243deea7cd8f99e0cfb846d962047133d20447c"
+    },
+    {
+      "path": "17-traceability.md",
+      "bytes": 10676,
+      "sha256": "a6984b0f412ae31236bcade69804fb7bb76edb7dcb113983b06b2db11ccf05c8"
+    },
+    {
+      "path": "18-risks-gates.md",
+      "bytes": 5477,
+      "sha256": "9d5a437e36fc8cfbd5baa8d3d3cc5146df12f9cf9ae57fee64e389bab4a0c8ad"
+    },
+    {
+      "path": "19-existing-code-migration.md",
+      "bytes": 5191,
+      "sha256": "717b3c96c552e6c136d6a2a79d21c857c6cd5e90109a9c3b6989f91378171777"
+    },
+    {
+      "path": "20-integrations-extension.md",
+      "bytes": 5555,
+      "sha256": "87a75ec95877a2cd1d114cc7cc3577668b4715c478d0a6a9e2d6759c4880781d"
+    },
+    {
+      "path": "README.md",
+      "bytes": 245,
+      "sha256": "1fd7486a4f84aa7084148b6392a23f77efbae7e7fbaa248c065b433102c434f8"
+    },
+    {
+      "path": "request-and-repair.md",
+      "bytes": 3108,
+      "sha256": "07b7f2dfcc32488076eeccecf05a3d8a203a58ab494737eb6164a479efdf851d"
+    }
+  ]
+}

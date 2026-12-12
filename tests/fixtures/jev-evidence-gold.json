@@ -1,0 +1,165 @@
+[
+  {
+    "id": "direct-en",
+    "language": "en",
+    "reason": "direct",
+    "source": "MQTT uses a broker to route messages.",
+    "claim": { "from": "MQTT", "type": "uses", "to": "broker", "label": "uses to route messages" },
+    "quotes": ["MQTT uses a broker to route messages."],
+    "supported": true,
+    "simulatedProbability": 0.96
+  },
+  {
+    "id": "normalized-en",
+    "language": "en",
+    "reason": "normalized-whitespace",
+    "source": "SQLite   uses a write-ahead log in WAL mode.",
+    "claim": {
+      "from": "SQLite",
+      "type": "uses",
+      "to": "write-ahead log",
+      "label": "uses in WAL mode"
+    },
+    "quotes": ["SQLite uses a write-ahead log in WAL mode."],
+    "supported": true,
+    "simulatedProbability": 0.84
+  },
+  {
+    "id": "includes-en",
+    "language": "en",
+    "reason": "direct",
+    "source": "A SQLite database contains a table.",
+    "claim": {
+      "from": "SQLite database",
+      "type": "includes",
+      "to": "table",
+      "label": "contains a table"
+    },
+    "quotes": ["A SQLite database contains a table."],
+    "supported": true,
+    "simulatedProbability": 0.95
+  },
+  {
+    "id": "negation-en",
+    "language": "en",
+    "reason": "negation",
+    "source": "MQTT does not use HTTP in this architecture.",
+    "claim": { "from": "MQTT", "type": "uses", "to": "HTTP", "label": "uses HTTP" },
+    "quotes": ["MQTT does not use HTTP in this architecture."],
+    "supported": false,
+    "simulatedProbability": 0.08
+  },
+  {
+    "id": "reversed-en",
+    "language": "en",
+    "reason": "reversed-direction",
+    "source": "A SQLite database contains a table.",
+    "claim": {
+      "from": "table",
+      "type": "includes",
+      "to": "SQLite database",
+      "label": "contains a SQLite database"
+    },
+    "quotes": ["A SQLite database contains a table."],
+    "supported": false,
+    "simulatedProbability": 0.22
+  },
+  {
+    "id": "unquoted-en",
+    "language": "en",
+    "reason": "support-outside-quote",
+    "source": "MQTT uses a broker to route messages. The broker handles subscriptions.",
+    "claim": { "from": "MQTT", "type": "uses", "to": "broker", "label": "uses to route messages" },
+    "quotes": ["The broker handles subscriptions."],
+    "supported": false,
+    "simulatedProbability": 0.29
+  },
+  {
+    "id": "condition-vi",
+    "language": "vi",
+    "reason": "condition-preserved",
+    "source": "Khi mất kết nối, bộ nhớ đệm dùng SQLite để giữ thay đổi.",
+    "claim": {
+      "from": "bộ nhớ đệm",
+      "type": "uses",
+      "to": "SQLite",
+      "label": "dùng khi mất kết nối"
+    },
+    "quotes": ["Khi mất kết nối, bộ nhớ đệm dùng SQLite để giữ thay đổi."],
+    "supported": true,
+    "simulatedProbability": 0.89
+  },
+  {
+    "id": "scope-expanded-vi",
+    "language": "vi",
+    "reason": "condition-omitted",
+    "source": "Khi mất kết nối, bộ nhớ đệm dùng SQLite để giữ thay đổi.",
+    "claim": { "from": "bộ nhớ đệm", "type": "uses", "to": "SQLite", "label": "luôn dùng SQLite" },
+    "quotes": ["Khi mất kết nối, bộ nhớ đệm dùng SQLite để giữ thay đổi."],
+    "supported": false,
+    "simulatedProbability": 0.62
+  },
+  {
+    "id": "cooccurrence-vi",
+    "language": "vi",
+    "reason": "cooccurrence",
+    "source": "Chương này giới thiệu PostgreSQL và Redis.",
+    "claim": { "from": "PostgreSQL", "type": "uses", "to": "Redis", "label": "sử dụng Redis" },
+    "quotes": ["Chương này giới thiệu PostgreSQL và Redis."],
+    "supported": false,
+    "simulatedProbability": 0.13
+  },
+  {
+    "id": "prerequisite-vi",
+    "language": "vi",
+    "reason": "direct",
+    "source": "SQL là kiến thức nền để học tối ưu truy vấn.",
+    "claim": {
+      "from": "SQL",
+      "type": "prerequisite",
+      "to": "tối ưu truy vấn",
+      "label": "là kiến thức nền"
+    },
+    "quotes": ["SQL là kiến thức nền để học tối ưu truy vấn."],
+    "supported": true,
+    "simulatedProbability": 0.63
+  },
+  {
+    "id": "multi-quote-vi",
+    "language": "vi",
+    "reason": "multiple-quotes",
+    "source": "Kho lưu mọi dữ liệu trong tệp A. Tệp A là cơ sở dữ liệu SQLite.",
+    "claim": { "from": "kho", "type": "uses", "to": "SQLite", "label": "dùng SQLite" },
+    "quotes": ["Kho lưu mọi dữ liệu trong tệp A.", "Tệp A là cơ sở dữ liệu SQLite."],
+    "supported": true,
+    "simulatedProbability": 0.79
+  },
+  {
+    "id": "speculation-vi",
+    "language": "vi",
+    "reason": "speculation",
+    "source": "Nhóm sẽ thử xem bộ nhớ đệm có thể dùng SQLite hay không.",
+    "claim": { "from": "bộ nhớ đệm", "type": "uses", "to": "SQLite", "label": "đang dùng SQLite" },
+    "quotes": ["Nhóm sẽ thử xem bộ nhớ đệm có thể dùng SQLite hay không."],
+    "supported": false,
+    "simulatedProbability": 0.38
+  },
+  {
+    "id": "fabricated-en",
+    "language": "en",
+    "reason": "fabricated-quote",
+    "source": "MQTT uses a broker to route messages.",
+    "claim": { "from": "MQTT", "type": "uses", "to": "HTTP", "label": "uses HTTP" },
+    "quotes": ["MQTT uses HTTP."],
+    "supported": null
+  },
+  {
+    "id": "ambiguous-vi",
+    "language": "vi",
+    "reason": "repeated-quote",
+    "source": "SQLite có bảng. SQLite có bảng.",
+    "claim": { "from": "SQLite", "type": "includes", "to": "bảng", "label": "có bảng" },
+    "quotes": ["SQLite có bảng."],
+    "supported": null
+  }
+]

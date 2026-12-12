@@ -1,0 +1,8 @@
+* text=auto eol=lf
+
+# Preserve the spec manifest and canonical contract checkout bytes.
+/docs/spec/** -text
+/packages/contracts/*.json -text
+/packages/contracts/storage-v2.sql -text
+/packages/contracts/prompts/*.txt text eol=lf
+/tests/fixtures/*.pdf binary

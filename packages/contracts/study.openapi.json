@@ -1,0 +1,792 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Chronoscribble Study Map API (draft)",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "x-status": "draft",
+  "paths": {
+    "/extensions/study-v1/notebooks/{notebookId}/topics/{topicId}/map": {
+      "get": {
+        "operationId": "getStudyMap",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "study.schema.json#/$defs/StudyMap"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "configureStudyMap",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sourceIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 40,
+                    "uniqueItems": true
+                  },
+                  "autoUpdate": {
+                    "type": "boolean"
+                  },
+                  "lang": {
+                    "enum": [
+                      "vi",
+                      "en"
+                    ]
+                  }
+                },
+                "required": [
+                  "sourceIds",
+                  "autoUpdate",
+                  "lang"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "study.schema.json#/$defs/StudyMap"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/study-v1/notebooks/{notebookId}/topics/{topicId}/map/synthesize": {
+      "post": {
+        "operationId": "synthesizeStudyMap",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "study.schema.json#/$defs/StudyMap"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/study-v1/notebooks/{notebookId}/topics/{topicId}/map/conflict": {
+      "post": {
+        "operationId": "resolveStudyConflict",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "branchId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "apply": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "branchId",
+                  "apply"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "study.schema.json#/$defs/StudyMap"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/study-v1/notebooks/{notebookId}/topics/{topicId}/map/versions": {
+      "get": {
+        "operationId": "listStudyVersions",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "number": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "origin": {
+                        "enum": [
+                          "initial",
+                          "ai",
+                          "manual",
+                          "restore"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number",
+                      "createdAt",
+                      "origin"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 100
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "saveStudyVersion",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scene": {
+                    "$ref": "study.schema.json#/$defs/StudyScene"
+                  }
+                },
+                "required": [
+                  "scene"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "study.schema.json#/$defs/StudyMap"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/study-v1/notebooks/{notebookId}/topics/{topicId}/map/versions/{versionId}": {
+      "get": {
+        "operationId": "getStudyVersion",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "study.schema.json#/$defs/StudyVersion"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/study-v1/notebooks/{notebookId}/topics/{topicId}/map/versions/{versionId}/restore": {
+      "post": {
+        "operationId": "restoreStudyVersion",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "study.schema.json#/$defs/StudyMap"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/study-v1/notebooks/{notebookId}/topics/{topicId}/map/versions/{versionId}/export": {
+      "get": {
+        "operationId": "exportStudyVersion",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "content": {
+                      "type": "string"
+                    },
+                    "format": {
+                      "enum": [
+                        "svg",
+                        "png"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "content",
+                    "format"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/study-v1/notebooks/{notebookId}/highlights/lookup": {
+      "post": {
+        "operationId": "listStudyHighlights",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "$ref": "study.schema.json#/$defs/StudyTarget"
+                  }
+                },
+                "required": [
+                  "target"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "study.schema.json#/$defs/StudyHighlight"
+                  },
+                  "maxItems": 300
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/study-v1/notebooks/{notebookId}/highlights/explain": {
+      "post": {
+        "operationId": "explainStudyHighlight",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "$ref": "study.schema.json#/$defs/StudyTarget"
+                  },
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "end": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "lang": {
+                    "enum": [
+                      "vi",
+                      "en"
+                    ]
+                  }
+                },
+                "required": [
+                  "target",
+                  "start",
+                  "end",
+                  "lang"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "explanation": {
+                      "type": "string",
+                      "maxLength": 2000
+                    }
+                  },
+                  "required": [
+                    "explanation"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/study-v1/notebooks/{notebookId}/highlights": {
+      "post": {
+        "operationId": "createStudyHighlight",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "$ref": "study.schema.json#/$defs/StudyTarget"
+                  },
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "end": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "explanation": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "conceptId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "target",
+                  "start",
+                  "end",
+                  "explanation"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "study.schema.json#/$defs/StudyHighlight"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/study-v1/notebooks/{notebookId}/highlights/{highlightId}": {
+      "put": {
+        "operationId": "updateStudyHighlight",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "highlightId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "explanation": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "conceptId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "anchor": {
+                    "$ref": "study.schema.json#/$defs/StudyRange"
+                  }
+                },
+                "required": [
+                  "explanation"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study map",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "study.schema.json#/$defs/StudyHighlight"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteStudyHighlight",
+        "parameters": [
+          {
+            "name": "notebookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "highlightId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Completed"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,301 @@
+{
+  "workPackages": [
+    {
+      "id": "WP-01",
+      "dependencies": [],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-01",
+        "CON-01",
+        "CON-02",
+        "CON-03",
+        "CON-04",
+        "CON-05",
+        "CON-06",
+        "CON-07"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/python/test_local_backend.py",
+        "tests/ui/application.spec.ts",
+        "docs/THIRD-PARTY.md"
+      ]
+    },
+    {
+      "id": "WP-02",
+      "dependencies": [
+        "WP-01"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-02",
+        "FR-05"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/python/test_local_backend.py",
+        "tests/source-context.test.ts",
+        "tests/document-outline.test.ts",
+        "tests/ui/application.spec.ts"
+      ]
+    },
+    {
+      "id": "WP-03",
+      "dependencies": [
+        "WP-02"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-03",
+        "FR-04"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/ui/application.spec.ts",
+        "tests/python/test_local_backend.py",
+        "tests/python/test_analysis.py"
+      ]
+    },
+    {
+      "id": "WP-04",
+      "dependencies": [
+        "WP-02",
+        "WP-03"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-06",
+        "FR-23",
+        "FR-29",
+        "FR-30",
+        "FR-31"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/ui/application.spec.ts",
+        "tests/python/test_analysis.py",
+        "tests/python/test_jev_benchmark.py",
+        "tests/python/test_local_backend.py",
+        "docs/evidence/structure-recovery.md"
+      ]
+    },
+    {
+      "id": "WP-05",
+      "dependencies": [
+        "WP-04"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-07"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/python/test_local_backend.py",
+        "tests/python/test_analysis.py",
+        "tests/ui/application.spec.ts"
+      ]
+    },
+    {
+      "id": "WP-06",
+      "dependencies": [
+        "WP-05"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-08",
+        "FR-09",
+        "FR-28"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/ui/application.spec.ts",
+        "tests/source-context.test.ts",
+        "tests/python/test_local_backend.py"
+      ]
+    },
+    {
+      "id": "WP-07",
+      "dependencies": [
+        "WP-06"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-10",
+        "FR-11"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/python/test_local_backend.py",
+        "tests/ui/application.spec.ts"
+      ]
+    },
+    {
+      "id": "WP-08",
+      "dependencies": [
+        "WP-02",
+        "WP-03",
+        "WP-06"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-18",
+        "FR-19",
+        "FR-27"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/ui/application.spec.ts",
+        "tests/python/test_local_backend.py",
+        "tests/domain.test.ts",
+        "tools/check_corpus.py"
+      ]
+    },
+    {
+      "id": "WP-09",
+      "dependencies": [
+        "WP-06",
+        "WP-07"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-12",
+        "FR-13"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/python/test_local_backend.py"
+      ]
+    },
+    {
+      "id": "WP-10",
+      "dependencies": [
+        "WP-08",
+        "WP-09"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-14",
+        "FR-15",
+        "FR-17"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/ui/application.spec.ts",
+        "tests/python/test_local_backend.py"
+      ]
+    },
+    {
+      "id": "WP-11",
+      "dependencies": [
+        "WP-10"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-16"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/python/test_local_backend.py"
+      ]
+    },
+    {
+      "id": "WP-12",
+      "dependencies": [
+        "WP-04",
+        "WP-06",
+        "WP-10"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-21"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/python/test_local_backend.py",
+        "tests/python/test_analysis.py",
+        "tests/ui/application.spec.ts"
+      ]
+    },
+    {
+      "id": "WP-13",
+      "dependencies": [
+        "WP-03",
+        "WP-11",
+        "WP-12"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "FR-20",
+        "FR-22",
+        "SEC-09"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/python/test_local_backend.py",
+        "tests/ui/application.spec.ts"
+      ]
+    },
+    {
+      "id": "WP-14",
+      "dependencies": [
+        "WP-07",
+        "WP-08",
+        "WP-11",
+        "WP-12",
+        "WP-13"
+      ],
+      "phase": "P1",
+      "requirementIds": [
+        "QA-01",
+        "QA-02",
+        "QA-03",
+        "QA-04",
+        "QA-05",
+        "QA-06",
+        "QA-07",
+        "QA-08",
+        "SEC-01",
+        "SEC-02",
+        "SEC-03",
+        "SEC-04",
+        "SEC-05",
+        "SEC-06",
+        "SEC-07",
+        "SEC-08",
+        "SEC-10"
+      ],
+      "coverage": "partial",
+      "evidence": [
+        "tests/python/test_local_backend.py",
+        "tests/overlap.test.ts",
+        "tests/source-context.test.ts",
+        "tests/ui/application.spec.ts",
+        "docs/evidence/node-prototype/qwen-local-hardware.json",
+        "tests/extraction.test.ts"
+      ]
+    },
+    {
+      "id": "WP-15",
+      "dependencies": [
+        "WP-14"
+      ],
+      "phase": "P2",
+      "requirementIds": [
+        "FR-25"
+      ],
+      "coverage": "specified_not_implemented"
+    },
+    {
+      "id": "WP-16",
+      "dependencies": [
+        "WP-14"
+      ],
+      "phase": "P3",
+      "requirementIds": [
+        "FR-24",
+        "FR-26"
+      ],
+      "coverage": "specified_not_implemented"
+    }
+  ]
+}

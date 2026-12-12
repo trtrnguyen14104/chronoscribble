@@ -1,0 +1,707 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specs.example.invalid/ai-notebook/v2/study.schema.json",
+  "title": "Study map and highlight data",
+  "$defs": {
+    "StudyBox": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -16000,
+          "maximum": 16000
+        },
+        "y": {
+          "type": "number",
+          "minimum": -16000,
+          "maximum": 16000
+        },
+        "width": {
+          "type": "number",
+          "minimum": 36,
+          "maximum": 1000
+        },
+        "height": {
+          "type": "number",
+          "minimum": 36,
+          "maximum": 1000
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "StudyStyle": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "enum": [
+            "rect",
+            "circle",
+            "text"
+          ]
+        },
+        "fill": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "stroke": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      },
+      "required": [
+        "shape",
+        "fill",
+        "stroke",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    "StudySource": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "chunkId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourceRevisionId",
+        "chunkId",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "StudyBlock": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 1800
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StudySource"
+          },
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "StudyBranch": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -16000,
+          "maximum": 16000
+        },
+        "y": {
+          "type": "number",
+          "minimum": -16000,
+          "maximum": 16000
+        },
+        "width": {
+          "type": "number",
+          "minimum": 36,
+          "maximum": 1000
+        },
+        "height": {
+          "type": "number",
+          "minimum": 36,
+          "maximum": 1000
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "kind": {
+          "enum": [
+            "root",
+            "group",
+            "concept"
+          ]
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StudyBlock"
+          },
+          "maxItems": 4
+        },
+        "style": {
+          "$ref": "#/$defs/StudyStyle"
+        },
+        "edited": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "id",
+        "parentId",
+        "label",
+        "kind",
+        "blocks",
+        "style",
+        "edited"
+      ],
+      "additionalProperties": false
+    },
+    "StudyShape": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -16000,
+          "maximum": 16000
+        },
+        "y": {
+          "type": "number",
+          "minimum": -16000,
+          "maximum": 16000
+        },
+        "width": {
+          "type": "number",
+          "minimum": 36,
+          "maximum": 1000
+        },
+        "height": {
+          "type": "number",
+          "minimum": 36,
+          "maximum": 1000
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "style": {
+          "$ref": "#/$defs/StudyStyle"
+        },
+        "groupId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "id",
+        "label",
+        "style"
+      ],
+      "additionalProperties": false
+    },
+    "StudyGroup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "branchId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      },
+      "required": [
+        "id",
+        "branchId",
+        "label",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    "StudyLink": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "from": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "to": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "arrow": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "to",
+        "color",
+        "arrow"
+      ],
+      "additionalProperties": false
+    },
+    "StudyScene": {
+      "type": "object",
+      "properties": {
+        "branches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StudyBranch"
+          },
+          "maxItems": 241
+        },
+        "shapes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StudyShape"
+          },
+          "maxItems": 250
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StudyGroup"
+          },
+          "maxItems": 100
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StudyLink"
+          },
+          "maxItems": 300
+        }
+      },
+      "required": [
+        "branches",
+        "shapes",
+        "groups",
+        "links"
+      ],
+      "additionalProperties": false
+    },
+    "StudyConflict": {
+      "type": "object",
+      "properties": {
+        "branchId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "remove": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "branchId"
+      ],
+      "additionalProperties": false
+    },
+    "StudyVersion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "origin": {
+          "enum": [
+            "initial",
+            "ai",
+            "manual",
+            "restore"
+          ]
+        },
+        "scene": {
+          "$ref": "#/$defs/StudyScene"
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StudyConflict"
+          },
+          "maxItems": 240
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "createdAt",
+        "origin",
+        "scene",
+        "conflicts"
+      ],
+      "additionalProperties": false
+    },
+    "StudyMap": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 40,
+          "uniqueItems": true
+        },
+        "autoUpdate": {
+          "type": "boolean"
+        },
+        "lang": {
+          "enum": [
+            "vi",
+            "en"
+          ]
+        },
+        "current": {
+          "$ref": "#/$defs/StudyVersion"
+        },
+        "state": {
+          "enum": [
+            "idle",
+            "waiting",
+            "queued",
+            "running",
+            "failed"
+          ]
+        },
+        "waitingSourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 40,
+          "uniqueItems": true
+        },
+        "error": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "revision",
+        "sourceIds",
+        "autoUpdate",
+        "lang",
+        "current",
+        "state",
+        "waitingSourceIds"
+      ],
+      "additionalProperties": false
+    },
+    "StudyTarget": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "source"
+            },
+            "sourceRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "chunkId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "sourceRevisionId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "branch"
+            },
+            "topicId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "branchId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "blockId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "versionId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "topicId",
+            "branchId",
+            "blockId",
+            "versionId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "concept"
+            },
+            "conceptId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "conceptId"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "StudyRange": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/StudyTarget"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "target",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "StudyHighlight": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/StudyTarget"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "conceptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "detached": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "target",
+        "start",
+        "end",
+        "id",
+        "quote",
+        "explanation",
+        "detached"
+      ],
+      "additionalProperties": false
+    },
+    "StudyProposal": {
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 160
+              },
+              "parent": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "maxItems": 120
+              }
+            },
+            "required": [
+              "key",
+              "label",
+              "parent",
+              "items"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 120
+        },
+        "ungrouped": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 120
+        }
+      },
+      "required": [
+        "groups",
+        "ungrouped"
+      ],
+      "additionalProperties": false
+    },
+    "StudyExplanation": {
+      "type": "object",
+      "properties": {
+        "explanation": {
+          "type": "string",
+          "maxLength": 2000,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "explanation"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

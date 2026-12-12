@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 2,
+  "notebook": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Fixture IoT",
+    "graphRevision": 1,
+    "revision": 1,
+    "createdAt": "2026-11-08T03:00:00Z",
+    "updatedAt": "2026-11-08T03:00:00Z",
+    "automation": {
+      "autoAnalyze": false,
+      "autoGroup": false,
+      "autoCreateTopics": false
+    }
+  },
+  "sources": [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "notebookId": "00000000-0000-4000-8000-000000000001",
+      "title": "MQTT nhập môn",
+      "kind": "text",
+      "addedBy": "user",
+      "status": "ready",
+      "sourceLang": "vi",
+      "activeRevisionId": "00000000-0000-4000-8000-000000000003",
+      "revision": 1,
+      "addedAt": "2026-11-08T03:00:00Z"
+    }
+  ],
+  "sourceRevisions": [
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "sourceId": "00000000-0000-4000-8000-000000000002",
+      "ordinal": 1,
+      "contentHash": "76a8b963d9f64ae7eb37c533a37cf503aca43c4b1c021755d538164a1328366a",
+      "parserVersion": "fixture-text-v1",
+      "mediaType": "text/plain",
+      "byteSize": 122,
+      "createdAt": "2026-11-08T03:00:00Z"
+    }
+  ],
+  "chunks": [
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "sourceRevisionId": "00000000-0000-4000-8000-000000000003",
+      "index": 0,
+      "text": "MQTT là một giao thức truyền tải tin nhắn hạng nhẹ, hoạt động dựa trên mô hình Publish/Subscribe.",
+      "textHash": "76a8b963d9f64ae7eb37c533a37cf503aca43c4b1c021755d538164a1328366a",
+      "sourceStart": 0,
+      "sourceEnd": 97,
+      "locator": {}
+    }
+  ],
+  "evidence": [
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "notebookId": "00000000-0000-4000-8000-000000000001",
+      "chunkId": "00000000-0000-4000-8000-000000000004",
+      "start": 0,
+      "end": 97,
+      "quote": "MQTT là một giao thức truyền tải tin nhắn hạng nhẹ, hoạt động dựa trên mô hình Publish/Subscribe.",
+      "matchStatus": "exact",
+      "reviewStatus": "accepted",
+      "reviewer": "local_owner",
+      "reviewedAt": "2026-11-08T03:00:00Z",
+      "revision": 1
+    }
+  ],
+  "concepts": [
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "notebookId": "00000000-0000-4000-8000-000000000001",
+      "names": {
+        "en": "MQTT",
+        "vi": "MQTT"
+      },
+      "aliases": [],
+      "contents": [
+        {
+          "id": "00000000-0000-4000-8000-00000000000b",
+          "lang": "vi",
+          "name": "MQTT",
+          "summary": "Giao thức truyền tải tin nhắn hạng nhẹ sử dụng mô hình Publish/Subscribe.",
+          "origin": "extracted",
+          "evidenceIds": ["00000000-0000-4000-8000-000000000005"],
+          "reviewStatus": "accepted",
+          "reviewer": "local_owner",
+          "reviewedAt": "2026-11-08T03:00:00Z",
+          "contentStatus": "explained"
+        }
+      ],
+      "preferredContentId": "00000000-0000-4000-8000-00000000000b",
+      "contentStatus": "explained",
+      "revision": 1,
+      "status": "active",
+      "suggestedSourceIds": [],
+      "mentionEvidenceIds": ["00000000-0000-4000-8000-000000000005"]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "notebookId": "00000000-0000-4000-8000-000000000001",
+      "names": {
+        "en": "Publish/Subscribe"
+      },
+      "aliases": [
+        {
+          "text": "Pub/Sub",
+          "lang": "en",
+          "origin": "user",
+          "accepted": true
+        }
+      ],
+      "contents": [
+        {
+          "id": "00000000-0000-4000-8000-00000000000c",
+          "lang": "vi",
+          "name": "Publish/Subscribe",
+          "summary": "Mô hình được tài liệu nhắc là nền tảng hoạt động của MQTT; đoạn này chưa giải thích cơ chế.",
+          "origin": "extracted",
+          "evidenceIds": ["00000000-0000-4000-8000-000000000005"],
+          "reviewStatus": "pending",
+          "contentStatus": "mentioned_only"
+        }
+      ],
+      "preferredContentId": "00000000-0000-4000-8000-00000000000c",
+      "contentStatus": "mentioned_only",
+      "userNote": "Cần bổ sung tài liệu giải thích.",
+      "revision": 1,
+      "status": "active",
+      "suggestedSourceIds": [],
+      "mentionEvidenceIds": ["00000000-0000-4000-8000-000000000005"]
+    }
+  ],
+  "relations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "notebookId": "00000000-0000-4000-8000-000000000001",
+      "fromConceptId": "00000000-0000-4000-8000-000000000006",
+      "toConceptId": "00000000-0000-4000-8000-0000000003e7",
+      "type": "uses",
+      "labels": {
+        "vi": "sử dụng mô hình",
+        "en": "uses the model"
+      },
+      "claims": [
+        {
+          "id": "00000000-0000-4000-8000-00000000000d",
+          "origin": "stated",
+          "evidenceIds": ["00000000-0000-4000-8000-000000000005"],
+          "reviewStatus": "accepted",
+          "reviewer": "local_owner",
+          "reviewedAt": "2026-11-08T03:00:00Z"
+        }
+      ],
+      "revision": 1
+    }
+  ],
+  "topics": [
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "notebookId": "00000000-0000-4000-8000-000000000001",
+      "name": "IoT",
+      "sourceIds": ["00000000-0000-4000-8000-000000000002"],
+      "conceptIds": [
+        "00000000-0000-4000-8000-000000000006",
+        "00000000-0000-4000-8000-000000000007"
+      ],
+      "revision": 1,
+      "status": "active"
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "00000000-0000-4000-8000-00000000000a",
+      "notebookId": "00000000-0000-4000-8000-000000000001",
+      "name": "MQTT và Pub/Sub",
+      "scope": {
+        "kind": "source",
+        "sourceId": "00000000-0000-4000-8000-000000000002"
+      },
+      "currentVersionId": "00000000-0000-4000-8000-00000000000e",
+      "revision": 1,
+      "createdAt": "2026-11-08T03:00:00Z",
+      "status": "ready"
+    }
+  ],
+  "diagramVersions": [
+    {
+      "id": "00000000-0000-4000-8000-00000000000e",
+      "diagramId": "00000000-0000-4000-8000-00000000000a",
+      "version": 1,
+      "inputGraphRevision": 1,
+      "sourceRevisionIds": ["00000000-0000-4000-8000-000000000003"],
+      "scopeSnapshot": {
+        "kind": "source",
+        "sourceId": "00000000-0000-4000-8000-000000000002"
+      },
+      "dependencyFingerprint": "130d7e5b923ef9fc3a1735e2c3cfbc5c263bcfedd40b71f75e7d52e5ec7a6ef2",
+      "scene": {
+        "schemaVersion": 2,
+        "template": "concept_map",
+        "displayLang": "vi",
+        "fontVersion": "fixture-font-v1",
+        "templateVersion": "fixture-template-v1",
+        "nodes": [
+          {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "kind": "concept",
+            "conceptId": "00000000-0000-4000-8000-000000000006",
+            "x": 0,
+            "y": 0,
+            "width": 280,
+            "height": 130,
+            "pinned": false,
+            "collapsed": false,
+            "styleToken": "concept.default",
+            "label": "MQTT",
+            "summary": "Giao thức truyền tải tin nhắn hạng nhẹ sử dụng mô hình Publish/Subscribe.",
+            "evidenceIds": ["00000000-0000-4000-8000-000000000005"],
+            "contentStatusSnapshot": "explained",
+            "reviewStatusSnapshot": "accepted"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000015",
+            "kind": "concept",
+            "conceptId": "00000000-0000-4000-8000-000000000007",
+            "x": 400,
+            "y": 0,
+            "width": 280,
+            "height": 130,
+            "pinned": false,
+            "collapsed": false,
+            "styleToken": "concept.default",
+            "label": "Publish/Subscribe",
+            "summary": "Mô hình được tài liệu nhắc là nền tảng hoạt động của MQTT; đoạn này chưa giải thích cơ chế.",
+            "evidenceIds": ["00000000-0000-4000-8000-000000000005"],
+            "contentStatusSnapshot": "mentioned_only",
+            "reviewStatusSnapshot": "pending"
+          }
+        ],
+        "edges": [
+          {
+            "id": "00000000-0000-4000-8000-000000000016",
+            "kind": "relation",
+            "relationId": "00000000-0000-4000-8000-000000000008",
+            "fromNodeId": "00000000-0000-4000-8000-000000000014",
+            "toNodeId": "00000000-0000-4000-8000-000000000015",
+            "label": "sử dụng mô hình",
+            "styleToken": "relation.stated",
+            "waypoints": [],
+            "evidenceIds": ["00000000-0000-4000-8000-000000000005"],
+            "typeSnapshot": "uses",
+            "originSnapshot": "stated",
+            "reviewStatusSnapshot": "accepted"
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "redacted": false,
+      "createdAt": "2026-11-08T03:00:00Z"
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+[
+  {
+    "id": "comparison-en-control",
+    "split": "development",
+    "kind": "markdown",
+    "text": "## Energy storage\n\n| Criterion | Lithium | Sodium |\n| --- | --- | --- |\n| Density | High | Medium |\n| Lifespan | Long | Moderate |",
+    "cells": [
+      ["Lithium", "Density", "High"],
+      ["Lithium", "Lifespan", "Long"],
+      ["Sodium", "Density", "Medium"],
+      ["Sodium", "Lifespan", "Moderate"]
+    ],
+    "parents": [
+      ["Lithium", "Energy storage"],
+      ["Sodium", "Energy storage"]
+    ]
+  },
+  {
+    "id": "comparison-vi-unfenced",
+    "split": "development",
+    "kind": "markdown",
+    "text": "## Vật liệu cách nhiệt\n\nTiêu chí | Bông khoáng | Xốp kính\n--- | --- | ---\nKhối lượng | Nhẹ | Nặng\nĐộ ẩm | Cần bọc | Chống ẩm",
+    "cells": [
+      ["Bông khoáng", "Khối lượng", "Nhẹ"],
+      ["Bông khoáng", "Độ ẩm", "Cần bọc"],
+      ["Xốp kính", "Khối lượng", "Nặng"],
+      ["Xốp kính", "Độ ẩm", "Chống ẩm"]
+    ],
+    "parents": [
+      ["Bông khoáng", "Vật liệu cách nhiệt"],
+      ["Xốp kính", "Vật liệu cách nhiệt"]
+    ]
+  },
+  {
+    "id": "row-register-en",
+    "split": "holdout",
+    "kind": "markdown",
+    "text": "## Queue registry\n\nQueue | Retention | Policy\n--- | --- | ---\nPriority | 24 h |\nArchive | 30 d | Read only",
+    "cells": [
+      ["Priority", "Retention", "24 h"],
+      ["Archive", "Retention", "30 d"],
+      ["Archive", "Policy", "Read only"]
+    ],
+    "parents": [
+      ["Priority", "Queue registry"],
+      ["Archive", "Queue registry"]
+    ]
+  },
+  {
+    "id": "blank-cells-en",
+    "split": "holdout",
+    "kind": "markdown",
+    "text": "## Archive formats\n\n| Attribute | Tar | Zip | Gzip |\n| --- | --- | --- | --- |\n| Media type | application/x-tar || application/gzip |\n| Compression | No | Yes | Yes |",
+    "cells": [
+      ["Tar", "Media type", "application/x-tar"],
+      ["Tar", "Compression", "No"],
+      ["Zip", "Compression", "Yes"],
+      ["Gzip", "Media type", "application/gzip"],
+      ["Gzip", "Compression", "Yes"]
+    ],
+    "parents": [
+      ["Tar", "Archive formats"],
+      ["Zip", "Archive formats"],
+      ["Gzip", "Archive formats"]
+    ]
+  },
+  {
+    "id": "escaped-delimiter-en",
+    "split": "holdout",
+    "kind": "markdown",
+    "text": "## Log formats\n\n| Feature | Pipe log | JSON log |\n| --- | --- | --- |\n| Separator | `\\|` | Comma |\n| Payload | Text | Object |",
+    "cells": [
+      ["Pipe log", "Separator", "`\\|`"],
+      ["Pipe log", "Payload", "Text"],
+      ["JSON log", "Separator", "Comma"],
+      ["JSON log", "Payload", "Object"]
+    ],
+    "parents": [
+      ["Pipe log", "Log formats"],
+      ["JSON log", "Log formats"]
+    ]
+  },
+  {
+    "id": "fenced-table-vi",
+    "split": "holdout",
+    "kind": "markdown",
+    "text": "## Cú pháp Markdown\n\nVí dụ bảng dưới đây là mã được hiển thị.\n\n```markdown\n| Tiêu chí | A | B |\n| --- | --- | --- |\n| Chữ | x | y |\n```",
+    "cells": [],
+    "parents": []
+  },
+  {
+    "id": "watershed-vi",
+    "split": "holdout",
+    "kind": "markdown",
+    "text": "## Rừng đầu nguồn\n\nRừng đầu nguồn che phủ đất ở phần cao của lưu vực.\n\n### Vùng đệm\n\nVùng đệm giữ bùn đất trước khi nước chảy vào suối.",
+    "terms": ["Rừng đầu nguồn", "Vùng đệm"],
+    "modelParents": [["Vùng đệm", "Rừng đầu nguồn"]]
+  },
+  {
+    "id": "handbook-en",
+    "split": "holdout",
+    "kind": "markdown",
+    "text": "## Incident handoff\n\nIncident handoff transfers responsibility to the next responder.\n\n### Decision log\n\nThe Decision log records the current responder's choices and their reasons.",
+    "terms": ["Incident handoff", "Decision log"],
+    "modelParents": [["Decision log", "Incident handoff"]]
+  },
+  {
+    "id": "catalog-prose-vi",
+    "split": "holdout",
+    "kind": "text",
+    "text": "Mã định danh hiện vật phân biệt từng món đồ trong kho. Mã định danh hiện vật được giữ lại khi hiện vật chuyển sang tủ khác.\n\nSổ bàn giao ghi người nhận và ngày chuyển. Sổ bàn giao giúp truy lại đường đi của hiện vật.",
+    "terms": ["Mã định danh hiện vật", "Sổ bàn giao"],
+    "modelParents": []
+  }
+]

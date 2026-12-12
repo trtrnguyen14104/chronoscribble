@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specs.example.invalid/ai-notebook/v2/integrations.schema.json",
+  "title": "P3 typed integration boundary",
+  "$defs": {
+    "Grant": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "domain.schema.json#/$defs/Id"
+        },
+        "notebookId": {
+          "$ref": "domain.schema.json#/$defs/Id"
+        },
+        "clientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "sources:write",
+              "concepts:read",
+              "diagrams:create",
+              "jobs:read"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true
+        },
+        "allowedOrigins": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "minItems": 0,
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "expiresAt": {
+          "$ref": "domain.schema.json#/$defs/Time"
+        },
+        "revokedAt": {
+          "$ref": "domain.schema.json#/$defs/Time"
+        }
+      },
+      "required": [
+        "id",
+        "notebookId",
+        "clientId",
+        "actions",
+        "allowedOrigins",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    },
+    "BrowserCapture": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "format": "uri"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000000
+        },
+        "captureKind": {
+          "type": "string",
+          "enum": [
+            "selection",
+            "article"
+          ]
+        },
+        "capturedAt": {
+          "$ref": "domain.schema.json#/$defs/Time"
+        },
+        "topicId": {
+          "$ref": "domain.schema.json#/$defs/Id"
+        },
+        "targetConceptId": {
+          "$ref": "domain.schema.json#/$defs/Id"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "text",
+        "captureKind",
+        "capturedAt"
+      ],
+      "additionalProperties": false
+    },
+    "PaidEstimate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "domain.schema.json#/$defs/Id"
+        },
+        "providerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "scopeSnapshotHash": {
+          "$ref": "domain.schema.json#/$defs/Hash"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "extract",
+            "render"
+          ]
+        },
+        "units": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unitName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "amount": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[0-9]+(?:\\.[0-9]+)?$"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "expiresAt": {
+          "$ref": "domain.schema.json#/$defs/Time"
+        },
+        "policyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "id",
+        "providerId",
+        "scopeSnapshotHash",
+        "operation",
+        "units",
+        "unitName",
+        "amount",
+        "currency",
+        "expiresAt",
+        "policyVersion"
+      ],
+      "additionalProperties": false
+    },
+    "PaidExecutionCreate": {
+      "type": "object",
+      "properties": {
+        "estimateId": {
+          "$ref": "domain.schema.json#/$defs/Id"
+        },
+        "scopeSnapshotHash": {
+          "$ref": "domain.schema.json#/$defs/Hash"
+        },
+        "consentToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "estimateId",
+        "scopeSnapshotHash",
+        "consentToken"
+      ],
+      "additionalProperties": false
+    },
+    "PaidExecution": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "domain.schema.json#/$defs/Id"
+        },
+        "estimateId": {
+          "$ref": "domain.schema.json#/$defs/Id"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "canceled"
+          ]
+        },
+        "settlement": {
+          "type": "string",
+          "enum": [
+            "reserved",
+            "settled",
+            "released",
+            "disputed"
+          ]
+        },
+        "resultArtifactId": {
+          "$ref": "domain.schema.json#/$defs/Id"
+        },
+        "createdAt": {
+          "$ref": "domain.schema.json#/$defs/Time"
+        },
+        "updatedAt": {
+          "$ref": "domain.schema.json#/$defs/Time"
+        }
+      },
+      "required": [
+        "id",
+        "estimateId",
+        "state",
+        "settlement",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "description": "P3 only. Not accepted by P1 local API. Paid consent, pricing, authentication and provider contracts require G-06/G-07."
+}

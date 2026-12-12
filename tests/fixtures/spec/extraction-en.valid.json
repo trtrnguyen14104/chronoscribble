@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "lang": "en",
+  "coverage": "complete",
+  "warnings": [],
+  "concepts": [
+    {
+      "localId": "mqtt",
+      "name": "MQTT",
+      "aliases": [],
+      "summary": "A lightweight messaging protocol based on Publish/Subscribe.",
+      "contentStatus": "explained",
+      "evidenceQuotes": [
+        "MQTT là một giao thức truyền tải tin nhắn hạng nhẹ, hoạt động dựa trên mô hình Publish/Subscribe."
+      ]
+    },
+    {
+      "localId": "pubsub",
+      "name": "Publish/Subscribe",
+      "aliases": [],
+      "summary": "The model MQTT uses; the supplied passage does not explain its mechanics.",
+      "contentStatus": "mentioned_only",
+      "evidenceQuotes": ["hoạt động dựa trên mô hình Publish/Subscribe"]
+    }
+  ],
+  "relations": [
+    {
+      "fromLocalId": "mqtt",
+      "toLocalId": "pubsub",
+      "type": "uses",
+      "label": "uses the model",
+      "origin": "stated",
+      "evidenceQuotes": ["hoạt động dựa trên mô hình Publish/Subscribe"]
+    }
+  ]
+}

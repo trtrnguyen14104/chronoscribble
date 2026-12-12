@@ -1,0 +1,75 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "appVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "createdAt": {
+      "$ref": "domain.schema.json#/$defs/Time"
+    },
+    "notebookCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sourceCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*[\\\\:])[A-Za-z0-9_./-]+$"
+          },
+          "sha256": {
+            "$ref": "domain.schema.json#/$defs/Hash"
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "database",
+              "blob",
+              "font",
+              "template"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "byteSize",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 20000
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "appVersion",
+    "createdAt",
+    "notebookCount",
+    "sourceCount",
+    "files"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specs.example.invalid/ai-notebook/v2/backup-manifest.schema.json",
+  "title": "Full local backup manifest v2"
+}

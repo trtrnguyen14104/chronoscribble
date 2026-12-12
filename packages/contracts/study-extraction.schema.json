@@ -1,0 +1,134 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "lang": {
+      "enum": [
+        "vi",
+        "en"
+      ]
+    },
+    "nodes": {
+      "type": "array",
+      "maxItems": 25,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "localId": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,40}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "kind": {
+            "enum": [
+              "concept",
+              "definition",
+              "comparison",
+              "example",
+              "rule"
+            ]
+          },
+          "definition": {
+            "type": "string",
+            "maxLength": 480
+          },
+          "md": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "quotes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            }
+          },
+          "blockId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "parent": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "The local ID or exact name of a known parent concept."
+          }
+        },
+        "required": [
+          "localId",
+          "name",
+          "kind",
+          "definition",
+          "md",
+          "quotes",
+          "blockId"
+        ]
+      }
+    },
+    "relations": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fromLocalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "toLocalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "type": {
+            "enum": [
+              "prerequisite",
+              "uses",
+              "alternative",
+              "leads_to",
+              "example_of",
+              "related"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "fromLocalId",
+          "toLocalId",
+          "type",
+          "note"
+        ]
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 300
+      }
+    }
+  },
+  "required": [
+    "lang",
+    "nodes",
+    "relations",
+    "warnings"
+  ]
+}

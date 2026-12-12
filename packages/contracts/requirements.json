@@ -1,0 +1,973 @@
+{
+  "specVersion": "0.1",
+  "date": "2026-11-29",
+  "requirements": [
+    {
+      "id": "FR-01",
+      "title": "Start locally without a cloud account",
+      "phase": "P1",
+      "module": "Workspace",
+      "workPackage": "WP-01",
+      "acceptanceTest": "T-01",
+      "sourceStatus": "baseline_specification",
+      "coverage": "implemented",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "The bundle starts with Python and no Node.js on PATH. Chromium opens the library without a configured model."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "The launcher opens the library and creates a notebook with a Vietnamese name."
+        }
+      ]
+    },
+    {
+      "id": "FR-02",
+      "title": "Manage notebooks and enforce knowledge boundaries",
+      "phase": "P1",
+      "module": "Workspace",
+      "workPackage": "WP-02",
+      "acceptanceTest": "T-02",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "HTTP tests create, paginate, update, and delete notebooks. Cross-notebook source reads and deletes return 404. Shared original bytes remain while referenced."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Confirm notebook deletion in the library and reload to verify the notebook stays absent."
+        }
+      ]
+    },
+    {
+      "id": "FR-03",
+      "title": "Import a drag-and-drop batch",
+      "phase": "P1",
+      "module": "Sources",
+      "workPackage": "WP-03",
+      "acceptanceTest": "T-03",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "The batch shows separate results for valid Markdown and a rejected ZIP. Upload progress is tested."
+        },
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Checksums, repeated finalization, and original imported bytes are covered."
+        }
+      ]
+    },
+    {
+      "id": "FR-04",
+      "title": "Parse sources and detect when OCR is required",
+      "phase": "P1",
+      "module": "Sources",
+      "workPackage": "WP-03",
+      "acceptanceTest": "T-04",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "The Python worker reads PDFs with a text layer, preserves ruled table rows across pages, reports SOURCE_NEEDS_OCR for blank pages, and reports INVALID_DOCUMENT for corrupt files."
+        }
+      ]
+    },
+    {
+      "id": "FR-05",
+      "title": "Preserve revision and chunk provenance",
+      "phase": "P1",
+      "module": "Sources",
+      "workPackage": "WP-02",
+      "acceptanceTest": "T-05",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Revisions retain original bytes, chunks use code-point offsets, and evidence remains valid after restart."
+        },
+        {
+          "path": "tests/source-context.test.ts",
+          "scope": "Frontend tests verify URLs and chunk ranges."
+        },
+        {
+          "path": "tests/document-outline.test.ts",
+          "scope": "Nested Markdown and numbered outlines keep source order and Unicode heading offsets."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Chromium opens the exact quotation from a reviewed concept under a nested heading."
+        }
+      ]
+    },
+    {
+      "id": "FR-06",
+      "title": "Extract study notes through the selected model with bounded content and transport retries",
+      "phase": "P1",
+      "module": "Extraction",
+      "workPackage": "WP-04",
+      "acceptanceTest": "T-06",
+      "sourceStatus": "baseline_specification",
+      "coverage": "specified_not_implemented"
+    },
+    {
+      "id": "FR-07",
+      "title": "Publish validated study notes as drafts with anchored quotations",
+      "phase": "P1",
+      "module": "Knowledge",
+      "workPackage": "WP-05",
+      "acceptanceTest": "T-07",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Existing quotes can be reviewed and retain their state after restart. Preview and commit of a new draft were still open in this evidence."
+        },
+        {
+          "path": "tests/python/test_analysis.py",
+          "scope": "Explicit draft-outline opt-in, exact source anchors, validated candidate quotes, and preserved prior evidence when the classifier fails."
+        }
+      ]
+    },
+    {
+      "id": "FR-08",
+      "title": "Explore concepts and return to source context",
+      "phase": "P1",
+      "module": "Knowledge",
+      "workPackage": "WP-06",
+      "acceptanceTest": "T-08",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Select a term in the reader by keyboard, then create and open a concept note."
+        },
+        {
+          "path": "tests/source-context.test.ts",
+          "scope": "Tests cover ReturnContext data and restoration of Unicode selections."
+        }
+      ]
+    },
+    {
+      "id": "FR-09",
+      "title": "Merge, remap, and undo safely",
+      "phase": "P1",
+      "module": "Knowledge",
+      "workPackage": "WP-06",
+      "acceptanceTest": "T-09",
+      "sourceStatus": "baseline_specification",
+      "coverage": "specified_not_implemented"
+    },
+    {
+      "id": "FR-10",
+      "title": "Manage topics and memberships manually",
+      "phase": "P1",
+      "module": "Topics",
+      "workPackage": "WP-07",
+      "acceptanceTest": "T-10",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Create a topic with a concept and fetch the projection for the correct notebook."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Create a topic with a source and open that source in the graph."
+        }
+      ]
+    },
+    {
+      "id": "FR-11",
+      "title": "Suggest topics and offer opt-in automatic grouping",
+      "phase": "P1",
+      "module": "Topics",
+      "workPackage": "WP-07",
+      "acceptanceTest": "T-11",
+      "sourceStatus": "baseline_specification",
+      "coverage": "specified_not_implemented"
+    },
+    {
+      "id": "FR-12",
+      "title": "Create diagrams on request",
+      "phase": "P1",
+      "module": "Diagrams",
+      "workPackage": "WP-09",
+      "acceptanceTest": "T-12",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Create a diagram through an explicit API request. A wider matrix of read-only flows remains open."
+        }
+      ]
+    },
+    {
+      "id": "FR-13",
+      "title": "Apply diagram scopes accurately",
+      "phase": "P1",
+      "module": "Diagrams",
+      "workPackage": "WP-09",
+      "acceptanceTest": "T-13",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Check the concept sets in all four scopes using existing extraction data."
+        }
+      ]
+    },
+    {
+      "id": "FR-14",
+      "title": "Support node, edge, and outline interactions",
+      "phase": "P1",
+      "module": "Diagrams",
+      "workPackage": "WP-10",
+      "acceptanceTest": "T-14",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Open topics and concepts in the graph. Scene and outline interactions need additional coverage."
+        }
+      ]
+    },
+    {
+      "id": "FR-15",
+      "title": "Edit scenes and preserve pinned nodes",
+      "phase": "P1",
+      "module": "Diagrams",
+      "workPackage": "WP-10",
+      "acceptanceTest": "T-15",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Save a new scene version with an edited label and height. Pin and full editor checks remain open."
+        }
+      ]
+    },
+    {
+      "id": "FR-16",
+      "title": "Snapshot scenes, detect staleness, and preview updates",
+      "phase": "P1",
+      "module": "Diagrams",
+      "workPackage": "WP-11",
+      "acceptanceTest": "T-16",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Create and save a new version using If-Match. Dependency staleness and conflicts need a separate suite."
+        }
+      ]
+    },
+    {
+      "id": "FR-17",
+      "title": "Render SVG and PNG in code",
+      "phase": "P1",
+      "module": "Diagrams",
+      "workPackage": "WP-10",
+      "acceptanceTest": "T-17",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Export SVG and PNG from a saved scene with Vietnamese text and escaped labels. Visual acceptance remains open."
+        }
+      ]
+    },
+    {
+      "id": "FR-18",
+      "title": "Provide an English default and support English and Vietnamese UI and content",
+      "phase": "P1",
+      "module": "Preferences",
+      "workPackage": "WP-08",
+      "acceptanceTest": "T-18",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "A new workspace opens in English, switches to Vietnamese and retains it across reload, then switches back. The model output and fallback matrix remains open."
+        }
+      ]
+    },
+    {
+      "id": "FR-19",
+      "title": "Search locally",
+      "phase": "P1",
+      "module": "Search",
+      "workPackage": "WP-08",
+      "acceptanceTest": "T-19",
+      "sourceStatus": "baseline_specification",
+      "coverage": "implemented",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Find accent-free, punctuation-sensitive, and accepted-alias matches. Verify index scope, deletion, restore, and fallback without FTS5."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Find a source by accent-free text."
+        },
+        {
+          "path": "tests/domain.test.ts",
+          "scope": "Test that search folding is independent of canonical identity."
+        },
+        {
+          "path": "tools/check_corpus.py",
+          "scope": "Run upload and literal search checks against the supplied corpus and measure a corpus-derived notebook."
+        }
+      ]
+    },
+    {
+      "id": "FR-20",
+      "title": "Back up and restore portable archives",
+      "phase": "P1",
+      "module": "Portability",
+      "workPackage": "WP-13",
+      "acceptanceTest": "T-20",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Check ZIP, hashes, staging, confirmation token, restore to another workspace, and rollback. The compatibility matrix remains open."
+        }
+      ]
+    },
+    {
+      "id": "FR-21",
+      "title": "Cancel and resume jobs",
+      "phase": "P1",
+      "module": "Jobs",
+      "workPackage": "WP-12",
+      "acceptanceTest": "T-21",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "The recorded checks cover extraction jobs that remain queued after restart and allow cancellation. Worker recovery was outside their scope."
+        }
+      ]
+    },
+    {
+      "id": "FR-22",
+      "title": "Delete and purge safely",
+      "phase": "P1",
+      "module": "Sources",
+      "workPackage": "WP-13",
+      "acceptanceTest": "T-22",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Permanent deletion preserves personal notes and shared originals, blocks active analysis, and removes dependent diagram versions and cached exports. Soft deletion and recovery remain outside the verified scope."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Cancel document deletion from the list, confirm in the reader, and return to the empty document list."
+        }
+      ]
+    },
+    {
+      "id": "FR-23",
+      "title": "Configure and probe a local model profile",
+      "phase": "P1",
+      "module": "Extraction",
+      "workPackage": "WP-04",
+      "acceptanceTest": "T-23",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Probe chat and structured output against a simulated compatible loopback endpoint."
+        }
+      ]
+    },
+    {
+      "id": "FR-24",
+      "title": "Scope agent and extension grants and preserve provenance",
+      "phase": "P3",
+      "module": "Integrations",
+      "workPackage": "WP-16",
+      "acceptanceTest": "T-24",
+      "sourceStatus": "baseline_specification",
+      "coverage": "specified_not_implemented"
+    },
+    {
+      "id": "FR-25",
+      "title": "Create quizzes and learning snapshots",
+      "phase": "P2",
+      "module": "Learning",
+      "workPackage": "WP-15",
+      "acceptanceTest": "T-25",
+      "sourceStatus": "baseline_specification",
+      "coverage": "specified_not_implemented"
+    },
+    {
+      "id": "FR-26",
+      "title": "Require paid-service consent, quotas, and idempotency",
+      "phase": "P3",
+      "module": "Commercial",
+      "workPackage": "WP-16",
+      "acceptanceTest": "T-26",
+      "sourceStatus": "baseline_specification",
+      "coverage": "specified_not_implemented"
+    },
+    {
+      "id": "FR-27",
+      "title": "Save personal notes and flag the need for more material",
+      "phase": "P1",
+      "module": "Knowledge",
+      "workPackage": "WP-08",
+      "acceptanceTest": "T-27",
+      "sourceStatus": "baseline_specification",
+      "coverage": "implemented",
+      "evidence": [
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Create, edit, and reopen a personal concept note after reload."
+        }
+      ]
+    },
+    {
+      "id": "FR-28",
+      "title": "Create and edit concepts and relations as a user",
+      "phase": "P1",
+      "module": "Knowledge",
+      "workPackage": "WP-06",
+      "acceptanceTest": "T-28",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Create a user-authored concept with a source-anchored quote."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Edit and reload a concept note. Relation creation requires a separate check."
+        }
+      ]
+    },
+    {
+      "id": "FR-29",
+      "title": "Discover or enter model IDs, refresh the free OpenRouter catalog, and test connections across providers",
+      "phase": "P1",
+      "module": "Extraction",
+      "workPackage": "WP-04",
+      "acceptanceTest": "T-46",
+      "sourceStatus": "approved_adr_09",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Discover cached and bundled model IDs, exercise the OpenRouter daily refresh and fallback, and verify compatible connection probes."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Browse and filter suggestions with a prefilled ID, load local suggestions automatically, and save a custom model ID without a key."
+        }
+      ]
+    },
+    {
+      "id": "FR-30",
+      "title": "Use optional Jev classification with primary-model fallback",
+      "phase": "P1",
+      "module": "Extraction",
+      "workPackage": "WP-04",
+      "acceptanceTest": "T-47",
+      "sourceStatus": "approved_adr_09",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_analysis.py",
+          "scope": "Classify against existing topics before extraction, including primary-model fallback and skipping classification when there are no topics."
+        },
+        {
+          "path": "tests/python/test_jev_benchmark.py",
+          "scope": "Compare all three topic-hint arms and reverse candidate order with simulated providers on the same source revisions."
+        }
+      ]
+    },
+    {
+      "id": "FR-31",
+      "title": "Record separate primary-model and Jev usage by model and applicable endpoint",
+      "phase": "P1",
+      "module": "Extraction",
+      "workPackage": "WP-04",
+      "acceptanceTest": "T-48",
+      "sourceStatus": "approved_adr_09",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_analysis.py",
+          "scope": "Verify separate totals for primary and Jev loopback probes with the same model ID, including invalid usage, workspace migration and persistence."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Verify separate token totals in Settings after verifying and enabling analysis with loopback fixtures."
+        }
+      ]
+    },
+    {
+      "id": "QA-01",
+      "title": "Preserve data when a model fails",
+      "phase": "P1",
+      "module": "CrossCutting",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-29",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Sources and evidence remain accessible after restart with extraction queued. This evidence predates Python inference failure coverage."
+        }
+      ]
+    },
+    {
+      "id": "QA-02",
+      "title": "Prevent false merges after normalization",
+      "phase": "P1",
+      "module": "CrossCutting",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-30",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/overlap.test.ts",
+          "scope": "TypeScript unit tests cover distinct meanings, aliases, quotations, and candidate order. They do not exercise the Python pipeline."
+        }
+      ]
+    },
+    {
+      "id": "QA-03",
+      "title": "Anchor evidence to the correct revision",
+      "phase": "P1",
+      "module": "CrossCutting",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-31",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Check Unicode offsets, revision bytes, anchors, and notebook boundaries."
+        },
+        {
+          "path": "tests/source-context.test.ts",
+          "scope": "Check the revision ID and exact range in the UI URL."
+        }
+      ]
+    },
+    {
+      "id": "QA-04",
+      "title": "Keep document content local in the offline profile",
+      "phase": "P1",
+      "module": "CrossCutting",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-32",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Probe a simulated loopback endpoint."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Browser requests stay on the same origin. A backend test with outbound traffic blocked remains open."
+        }
+      ]
+    },
+    {
+      "id": "QA-05",
+      "title": "Preserve data and IDs during restore",
+      "phase": "P1",
+      "module": "CrossCutting",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-33",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Restore into a new workspace, preserve notebook IDs and original bytes, reopen, and verify foreign keys. Scenes and cross-machine restore need additional checks."
+        }
+      ]
+    },
+    {
+      "id": "QA-06",
+      "title": "Support keyboard access and a canvas alternative",
+      "phase": "P1",
+      "module": "CrossCutting",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-34",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Test keyboard use in the reader, axe, and multiple viewports. Screen reader review remains separate."
+        }
+      ]
+    },
+    {
+      "id": "QA-07",
+      "title": "Measure performance and memory by hardware profile",
+      "phase": "P1",
+      "module": "CrossCutting",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-35",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "docs/evidence/node-prototype/qwen-local-hardware.json",
+          "scope": "Historical Qwen measurements apply to the recorded backend and hardware. Measure the Python worker separately."
+        }
+      ]
+    },
+    {
+      "id": "QA-08",
+      "title": "Verify schema and API migration compatibility",
+      "phase": "P1",
+      "module": "CrossCutting",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-36",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Reopen SQLite v2 and restore a same-format archive in Python. Legacy import coverage remains open."
+        }
+      ]
+    },
+    {
+      "id": "CON-01",
+      "title": "Let the user select a model connection under ADR-0006",
+      "phase": "all",
+      "module": "Architecture",
+      "workPackage": "WP-01",
+      "acceptanceTest": "T-06",
+      "sourceStatus": "confirmed_constraint",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Test a user-selected compatible connection."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Test the connection selection screen."
+        }
+      ]
+    },
+    {
+      "id": "CON-02",
+      "title": "Keep the core local-first",
+      "phase": "all",
+      "module": "Architecture",
+      "workPackage": "WP-01",
+      "acceptanceTest": "T-01",
+      "sourceStatus": "confirmed_constraint",
+      "coverage": "implemented",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Start the service and open the local UI from the bundle."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Open the library and create a notebook without configuring a model."
+        }
+      ]
+    },
+    {
+      "id": "CON-03",
+      "title": "Render diagrams in code",
+      "phase": "all",
+      "module": "Architecture",
+      "workPackage": "WP-01",
+      "acceptanceTest": "T-17",
+      "sourceStatus": "confirmed_constraint",
+      "coverage": "implemented",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "The app renders SVG and PNG from a saved scene."
+        }
+      ]
+    },
+    {
+      "id": "CON-04",
+      "title": "Support English and Vietnamese",
+      "phase": "all",
+      "module": "Architecture",
+      "workPackage": "WP-01",
+      "acceptanceTest": "T-18",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "Browser checks cover English and Vietnamese UI. Model output and fallback remain outside this evidence."
+        }
+      ]
+    },
+    {
+      "id": "CON-05",
+      "title": "Make diagrams optional",
+      "phase": "all",
+      "module": "Architecture",
+      "workPackage": "WP-01",
+      "acceptanceTest": "T-12",
+      "sourceStatus": "confirmed_constraint",
+      "coverage": "implemented",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Create a diagram through an explicit action. The notebook and source exist before diagram creation."
+        }
+      ]
+    },
+    {
+      "id": "CON-06",
+      "title": "Defer quizzes until after the MVP",
+      "phase": "all",
+      "module": "Architecture",
+      "workPackage": "WP-01",
+      "acceptanceTest": "T-25",
+      "sourceStatus": "confirmed_constraint",
+      "coverage": "implemented",
+      "evidence": [
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "P1 browser flow has no quiz navigation."
+        }
+      ]
+    },
+    {
+      "id": "CON-07",
+      "title": "Keep the core open source and services optional",
+      "phase": "all",
+      "module": "Architecture",
+      "workPackage": "WP-01",
+      "acceptanceTest": "T-26",
+      "sourceStatus": "confirmed_constraint",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "docs/THIRD-PARTY.md",
+          "scope": "Python and React dependency notices and the MIT License are present. G-06 remains open."
+        }
+      ]
+    },
+    {
+      "id": "SEC-01",
+      "title": "Enforce loopback sessions, Origin, and CSRF",
+      "phase": "P1",
+      "module": "Security",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-37",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Check Host, Origin, CSRF, and one-time bootstrap. Full expiry and rebinding coverage remains open."
+        }
+      ]
+    },
+    {
+      "id": "SEC-02",
+      "title": "Keep file and archive operations inside managed paths",
+      "phase": "P1",
+      "module": "Security",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-38",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Restore rejects a corrupt archive."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "The SPA does not expose workspace SQLite through filesystem URLs. Symlink and ZIP entry coverage remains open."
+        }
+      ]
+    },
+    {
+      "id": "SEC-03",
+      "title": "Treat documents and model output as untrusted",
+      "phase": "P1",
+      "module": "Security",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-39",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/extraction.test.ts",
+          "scope": "Unit tests check sample output shape, Unicode anchors, and domain invariants. This evidence predates the Python inference worker."
+        },
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "PDF parsing uses a separate process and rejects corrupt files or files without a text layer."
+        }
+      ]
+    },
+    {
+      "id": "SEC-04",
+      "title": "Render text, Markdown, and SVG safely",
+      "phase": "P1",
+      "module": "Security",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-40",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "SVG escapes a label containing a script tag."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "The reader displays script as text without a page error."
+        }
+      ]
+    },
+    {
+      "id": "SEC-05",
+      "title": "Prevent unintended cloud transfers",
+      "phase": "P1",
+      "module": "Security",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-32",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Model settings and permission are saved separately, and permission requires a successful probe."
+        }
+      ]
+    },
+    {
+      "id": "SEC-06",
+      "title": "Keep exports and secrets private",
+      "phase": "P1",
+      "module": "Security",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-41",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Restore does not recover keys or analysis grants. Logs and other exports need additional checks."
+        }
+      ]
+    },
+    {
+      "id": "SEC-07",
+      "title": "Bound parser and resource use",
+      "phase": "P1",
+      "module": "Security",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-42",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Check corrupt PDF, missing text layer, and upload checksum. Stress testing remains open."
+        }
+      ]
+    },
+    {
+      "id": "SEC-08",
+      "title": "Purge derived content",
+      "phase": "P1",
+      "module": "Security",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-22",
+      "sourceStatus": "baseline_specification",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "HTTP tests verify that deleted quotations, dependent diagram versions, and cached exports are unavailable after permanent deletion."
+        },
+        {
+          "path": "tests/python/test_analysis.py",
+          "scope": "Deleting a restored source removes its saved extraction and source-only concepts and relations."
+        }
+      ]
+    },
+    {
+      "id": "SEC-09",
+      "title": "Protect API keys with DPAPI and omit them from ZIPs",
+      "phase": "P1",
+      "module": "Security",
+      "workPackage": "WP-13",
+      "acceptanceTest": "T-43",
+      "sourceStatus": "approved_adr_09",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "Check DPAPI CurrentUser round trip and verify keys and consent are omitted by backup and restore."
+        }
+      ],
+      "additionalAcceptanceTests": [
+        "T-44"
+      ]
+    },
+    {
+      "id": "SEC-10",
+      "title": "Grant data-sharing permission per connection and renew it when the connection changes",
+      "phase": "P1",
+      "module": "Security",
+      "workPackage": "WP-14",
+      "acceptanceTest": "T-45",
+      "sourceStatus": "approved_adr_09",
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_local_backend.py",
+          "scope": "The recorded checks cover verification before granting consent and historical import gating. The connection-change matrix remains open."
+        },
+        {
+          "path": "tests/ui/application.spec.ts",
+          "scope": "The reader links to analysis settings. The user reviews the default import choice, tests and enables analysis, returns to the source, and selects Analyze."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "provider": "openai_compatible",
+  "model": "example/model:fixture",
+  "configured": true,
+  "jevConfigured": false,
+  "useJev": false,
+  "autoAnalyze": false,
+  "setupRequired": false,
+  "verified": true,
+  "revision": 2,
+  "outputTokens": 8192,
+  "preset": "ollama",
+  "baseUrl": "http://127.0.0.1:11434/v1",
+  "allowInsecure": false,
+  "schemaSupport": "supported",
+  "apiKeyConfigured": false,
+  "requiresApiKey": false,
+  "loopback": true,
+  "timeoutSeconds": 90,
+  "coldStartTimeoutSeconds": 180
+}

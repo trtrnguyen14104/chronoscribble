@@ -1,0 +1,214 @@
+{
+  "status": "proposed_not_benchmarked",
+  "profile": "local_first_P1",
+  "runtime": {
+    "provider": "ollama_local",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "qwen3.5:9b",
+    "thinking": false,
+    "stream": false,
+    "contextTokens": 8192,
+    "outputTokens": 3072,
+    "temperature": 0.2,
+    "modelCallTimeoutSeconds": 180,
+    "repairRetries": 2,
+    "transportRetries": 1,
+    "maxModelCallsPerChunk": 4,
+    "maxChunkWallSeconds": 600,
+    "status": "historical_proposed_not_benchmarked",
+    "purpose": "Preserved as the seed of the historical SQLite runtime_settings row."
+  },
+  "ingestion": {
+    "maxUploadBytes": 52428800,
+    "maxInlineTextCodePoints": 2000000,
+    "maxBatchFiles": 20,
+    "uploadSessionTtlMinutes": 60,
+    "chunkTargetTokens": 1600,
+    "chunkTargetCodePoints": 3200,
+    "chunkOverlapTokens": 150,
+    "maxParsePages": 500
+  },
+  "jobs": {
+    "inferenceConcurrency": 1,
+    "maxQueuedInferenceJobs": 20,
+    "leaseSeconds": 60,
+    "heartbeatSeconds": 15,
+    "eventRetentionDays": 7,
+    "httpIdempotencyRetentionHours": 24,
+    "pollInitialMs": 1000,
+    "pollMaxMs": 5000
+  },
+  "diagram": {
+    "initialVisibleConceptBudget": 40,
+    "hardSceneNodeLimit": 5000,
+    "hardSceneEdgeLimit": 10000,
+    "maxPngPixels": 16777216,
+    "defaultPngScale": 2,
+    "exportCacheDays": 7
+  },
+  "preferences": {
+    "uiLang": "en",
+    "outputLang": "auto",
+    "autoAnalyze": false,
+    "autoGroup": false,
+    "autoCreateTopics": false,
+    "allowInferred": false
+  },
+  "session": {
+    "bootstrapTtlSeconds": 120,
+    "sessionIdleMinutes": 120
+  },
+  "portability": {
+    "maxArchiveEntries": 20000,
+    "maxExpandedBytes": 5368709120,
+    "maxCompressionRatio": 100,
+    "softDeleteGraceDays": 7,
+    "status": "proposed_not_benchmarked"
+  },
+  "api": {
+    "defaultPageLimit": 50,
+    "maxPageLimit": 200
+  },
+  "note": "Unmeasured performance, size, retention and scheduling targets are proposed. The modelConnection and portableBackup sections record current configuration and enforced limits. G-01/G-02/G-05 still require release evidence.",
+  "modelConnection": {
+    "status": "implemented_configuration",
+    "initialProvider": "openai",
+    "initialModel": "",
+    "autoAnalyze": false,
+    "useJev": false,
+    "outputTokens": {
+      "default": 8192,
+      "minimum": 1024,
+      "maximum": 32768
+    },
+    "compatibleTimeoutSeconds": {
+      "minimum": 1,
+      "maximum": 600,
+      "standard": 90,
+      "coldStart": 180
+    },
+    "nativeProviders": {
+      "openai": {
+        "baseUrl": "https://api.openai.com/v1",
+        "authHeader": "Authorization",
+        "keyRequired": true,
+        "modelsPath": "/models",
+        "fallbackModels": {
+          "gpt-6.2-sol": {"label": "GPT-6.2 Sol"},
+          "gpt-6.2-astra": {"label": "GPT-6.2 Astra"},
+          "gpt-6-luna": {"label": "GPT-6 Luna"}
+        }
+      },
+      "anthropic": {
+        "baseUrl": "https://api.anthropic.com/v1",
+        "authHeader": "x-api-key",
+        "apiVersion": "2023-06-01",
+        "keyRequired": true,
+        "modelsPath": "/models?limit=500",
+        "fallbackModels": {
+          "claude-sonnet-5-5": {"label": "Claude Sonnet 5.5"},
+          "claude-opus-5-5": {"label": "Claude Opus 5.5"},
+          "claude-haiku-5-5": {"label": "Claude Haiku 5.5"}
+        }
+      },
+      "gemini": {
+        "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+        "authHeader": "x-goog-api-key",
+        "keyRequired": true,
+        "modelsPath": "/models?pageSize=500",
+        "fallbackModels": {
+          "gemini-3.8-flash": {"label": "Gemini 3.8 Flash"},
+          "gemini-3.5-flash-lite": {"label": "Gemini 3.5 Flash-Lite"},
+          "gemini-4-hydrogen": {"label": "Gemini 4 Hydrogen"},
+          "gemini-3.1-pro-preview": {"label": "Gemini 3.1 Pro Preview"}
+        }
+      }
+    },
+    "compatiblePresets": {
+      "qwen": {
+        "label": "Alibaba Qwen (Model Studio)",
+        "baseUrl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        "authHeader": "Authorization",
+        "keyRequired": true,
+        "modelsPath": "/models",
+        "fallbackModels": {
+          "qwen3.8-flash": {"label": "Qwen3.8 Flash"},
+          "qwen3.8-max": {"label": "Qwen3.8 Max"},
+          "qwen3.8-27b": {"label": "Qwen3.8 27B"}
+        }
+      },
+      "deepseek": {
+        "label": "DeepSeek",
+        "baseUrl": "https://api.deepseek.com",
+        "authHeader": "Authorization",
+        "keyRequired": true,
+        "modelsPath": "/models",
+        "fallbackModels": {
+          "deepseek-flash": {"label": "DeepSeek Flash"},
+          "deepseek-v4-pro": {"label": "DeepSeek V4 Pro"}
+        }
+      },
+      "openrouter": {
+        "label": "OpenRouter",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "authHeader": "Authorization",
+        "keyRequired": true,
+        "modelsPath": "/models",
+        "fallbackModels": {
+          "openrouter/free": {"label": "Free Models Router"},
+          "nvidia/nemotron-3-ultra-550b-a55b:free": {"label": "Nemotron 3 Ultra (free)"},
+          "nvidia/nemotron-3.5-super-vl:free": {"label": "Nemotron 3.5 Super VL (free)", "vision": true},
+          "meta/muse-ember-1.1:free": {"label": "Muse Ember 1.1 (free)"},
+          "nvidia/nemotron-3.5-lightning:free": {"label": "Nemotron 3.5 Lightning (free)"},
+          "recursive/flint-v1.1:free": {"label": "Flint 1.1 (free)"},
+          "~recursive/flint-latest:free": {"label": "Flint Latest (free)"},
+          "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {"label": "Nemotron 3 Nano Omni (free)", "vision": true},
+          "particle-ai/particle-1:free": {"label": "Particle-1 (free)"},
+          "liquid/lfm-3-1.7b:free": {"label": "LFM3-1.7B (free)"},
+          "google/gemma-4-26b-a4b-it:free": {"label": "Gemma 4 26B A4B (free)", "vision": true},
+          "google/gemma-4-31b-it:free": {"label": "Gemma 4 31B (free)", "vision": true}
+        }
+      },
+      "ollama": {
+        "label": "Ollama (local)",
+        "baseUrl": "http://localhost:11434",
+        "rootApiPath": "/v1",
+        "authHeader": "Authorization",
+        "keyRequired": false,
+        "modelsPath": "/models",
+        "fallbackModels": {
+          "qwen3.5:9b": {"label": "Qwen3.5 9B", "vision": true, "tools": true},
+          "qwen3.5:4b": {"label": "Qwen3.5 4B", "vision": true, "tools": true},
+          "qwen3.5:35b": {"label": "Qwen3.5 35B", "vision": true, "tools": true}
+        }
+      },
+      "lmstudio": {
+        "label": "LM Studio (local)",
+        "baseUrl": "http://localhost:1234/v1",
+        "authHeader": "Authorization",
+        "keyRequired": false,
+        "modelsPath": "/models",
+        "fallbackModels": {
+          "qwen/qwen3.5-9b": {"label": "Qwen3.5 9B", "context": 262144, "vision": true, "tools": true},
+          "qwen/qwen3.5-4b": {"label": "Qwen3.5 4B", "vision": true, "tools": true}
+        }
+      },
+      "custom": {
+        "label": "OpenAI-compatible",
+        "baseUrl": "",
+        "authHeader": "Authorization",
+        "keyRequired": false,
+        "modelsPath": "/models",
+        "fallbackModels": {}
+      }
+    }
+  },
+  "portableBackup": {
+    "status": "implemented_limit",
+    "zipMethod": "stored",
+    "maxArchiveBytes": 268435456,
+    "maxTotalEntryBytes": 268435456,
+    "maxEntries": 20000,
+    "exportHeadroomBytes": 2000000
+  }
+}
