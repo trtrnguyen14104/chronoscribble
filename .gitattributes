@@ -1,3 +1,5 @@
+* text=auto eol=lf
+
 # Preserve the spec manifest and canonical contract checkout bytes.
 /docs/spec/** -text
 /packages/contracts/*.json -text
