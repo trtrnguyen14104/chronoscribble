@@ -565,6 +565,10 @@ test('notebook file tree opens nested content and renders note tables in the hov
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   const graph = page.getByRole('region', { name: 'Knowledge graph' });
   await expect(graph.getByRole('heading', { name: 'Protocol notebook' })).toBeVisible();
+  const nodes = graph.getByRole('group', { name: 'Nodes and connections' });
+  const viewport = nodes.locator('[data-graph-viewport]');
+  await expect(viewport).toHaveAttribute('transform', /^translate\(/);
+  const initialTransform = (await viewport.getAttribute('transform')) ?? '';
   const notebookId = new URL(page.url()).hash.split('/')[2];
   const csrf = await page.evaluate(() => sessionStorage.getItem('chronoscribble-csrf') ?? '');
   async function create(path: string, data: object) {
@@ -602,6 +606,9 @@ test('notebook file tree opens nested content and renders note tables in the hov
     sourceIds: [],
     conceptIds: [],
   });
+  const node = nodes.getByRole('button', { name: 'Protocol matrix', exact: true });
+  await expect(node).toBeVisible();
+  await expect(viewport).not.toHaveAttribute('transform', initialTransform);
 
   const contents = page.getByRole('navigation', { name: 'Notebook contents' });
   const folder = contents.getByRole('button', { name: 'Protocols', exact: true });
@@ -617,9 +624,6 @@ test('notebook file tree opens nested content and renders note tables in the hov
     await contents.evaluate((tree) => tree.scrollWidth - tree.clientWidth),
   ).toBeLessThanOrEqual(1);
 
-  const node = graph
-    .getByRole('group', { name: 'Nodes and connections' })
-    .getByRole('button', { name: 'Protocol matrix', exact: true });
   await node.hover();
   const preview = graph.getByRole('tooltip');
   await expect(preview.getByRole('listitem')).toHaveText('Read by protocol');
@@ -630,6 +634,12 @@ test('notebook file tree opens nested content and renders note tables in the hov
   await testInfo.attach('file-tree-with-markdown-preview', { path: screenshot });
   await page.keyboard.press('Escape');
   await expect(preview).toBeHidden();
+
+  await graph.getByRole('button', { name: 'Zoom out' }).click();
+  const manualTransform = (await viewport.getAttribute('transform')) ?? '';
+  await create('topics', { name: 'Additional topic', sourceIds: [], conceptIds: [] });
+  await expect(nodes.getByRole('button', { name: 'Additional topic', exact: true })).toBeAttached();
+  await expect(viewport).toHaveAttribute('transform', manualTransform);
 
   await graph.getByRole('button', { name: 'Switch to dark theme' }).click();
   await expect(contents).toBeVisible();

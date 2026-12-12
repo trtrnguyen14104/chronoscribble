@@ -408,7 +408,7 @@ export default function GraphCanvas({
       placed.push(position);
     }
     draw();
-    if (freshScope) fit();
+    if (freshScope || !interaction.current) fit();
     if (restoreFocus.current && byId.has(restoreFocus.current)) {
       nodeElements.current.get(restoreFocus.current)?.focus();
       restoreFocus.current = undefined;
