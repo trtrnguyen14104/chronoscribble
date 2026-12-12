@@ -101,7 +101,7 @@ class LocalBackendTests(unittest.IsolatedAsyncioTestCase):
 
     def test_interrupted_restore_recovers_old_workspace(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory) / "workspace"
+            root = Path(directory).resolve() / "workspace"
             old = Workspace(root)
             with old.transaction():
                 notebook = old.create_notebook("Trước khi khôi phục")

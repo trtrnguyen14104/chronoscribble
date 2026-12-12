@@ -824,7 +824,8 @@ class AnalysisTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_legacy_workspace_and_backup_migrate_without_replaying_import_jobs(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "legacy"
+            directory = Path(tmp).resolve()
+            root = directory / "legacy"
             async with serve(root, 0) as app, ClientSession() as client:
                 auth = await authenticate(client, app)
                 notebook, _ = await request(client, app, "POST", "/notebooks", expected=201, headers=auth, json={"name": "Legacy"})
@@ -836,13 +837,13 @@ class AnalysisTests(unittest.IsolatedAsyncioTestCase):
             with closing(sqlite3.connect(root / "workspace.sqlite")) as db:
                 db.execute("DROP TABLE schema_migrations")
                 db.execute("DROP TABLE jev_usage")
-            archive_path = Path(tmp) / "legacy.zip"
-            create_archive(root, Path(tmp), archive_path)
+            archive_path = directory / "legacy.zip"
+            create_archive(root, directory, archive_path)
             with zipfile.ZipFile(archive_path) as original:
                 manifest = json.loads(original.read("manifest.json"))
                 manifest["appVersion"] = "0.1.1"
                 archive_entries = [(name, original.read(name)) for name in original.namelist() if name != "manifest.json"]
-            relabeled = Path(tmp) / "same-format-different-app-version.zip"
+            relabeled = directory / "same-format-different-app-version.zip"
             write_zip(relabeled, [("manifest.json", compact(manifest).encode("utf-8")), *archive_entries])
             async with serve(root, 0) as app, ClientSession() as client:
                 auth = await authenticate(client, app)
@@ -856,7 +857,7 @@ class AnalysisTests(unittest.IsolatedAsyncioTestCase):
             with closing(sqlite3.connect(before)) as snapshot:
                 self.assertEqual(snapshot.execute("SELECT state FROM jobs WHERE id=?", (job_id,)).fetchone()[0], "queued")
                 self.assertEqual(snapshot.execute("SELECT auto_analyze FROM model_connection").fetchone()[0], 1)
-            async with serve(Path(tmp) / "restore", 0) as app, ClientSession() as client:
+            async with serve(directory / "restore", 0) as app, ClientSession() as client:
                 auth = await authenticate(client, app)
                 upload, _ = await request(client, app, "POST", "/restores/upload", expected=201, headers=auth,
                                           data=relabeled.read_bytes())
