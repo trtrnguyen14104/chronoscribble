@@ -2,6 +2,7 @@ import json
 from collections import Counter, defaultdict
 
 from .contracts import require
+from . import semantic_topics
 
 
 def localized(encoded, lang):
@@ -48,7 +49,7 @@ def concept_hierarchy(store, notebook_id):
         concept_sources[row["concept_id"]].append(row["source_id"])
 
     relations = store.all("""
-        SELECT r.id,r.from_concept_id,r.to_concept_id,COALESCE(MAX(sc.type),r.type) AS type,r.labels_json,
+        SELECT r.id,r.from_concept_id,r.to_concept_id,COALESCE(MAX(sr.type),MAX(sc.type),r.type) AS type,r.labels_json,
         MAX(CASE WHEN c.origin<>'inferred' AND c.review_status='accepted' THEN 3
             WHEN sc.structural=1 THEN 3
             WHEN c.origin<>'inferred' THEN 2 ELSE 1 END) AS strength,
@@ -57,6 +58,7 @@ def concept_hierarchy(store, notebook_id):
         ) THEN 1 ELSE 0 END) AS anchored
         FROM relations r JOIN relation_claims c ON c.relation_id=r.id AND c.notebook_id=r.notebook_id
         LEFT JOIN study_claims sc ON sc.claim_id=c.id
+        LEFT JOIN semantic_relations sr ON sr.claim_id=c.id
         JOIN concepts f ON f.id=r.from_concept_id AND f.notebook_id=r.notebook_id AND f.status='active'
         JOIN concepts t ON t.id=r.to_concept_id AND t.notebook_id=r.notebook_id AND t.status='active'
         WHERE r.notebook_id=? AND c.review_status<>'rejected' GROUP BY r.id ORDER BY strength DESC,r.id
@@ -76,7 +78,7 @@ def concept_hierarchy(store, notebook_id):
     return concept_sources, concept_parents, relations
 
 
-def project(store, notebook_id, kind, focus, lang, depth_mode):
+def project(store, notebook_id, kind, focus, lang, depth_mode, hops=None):
     notebook = store.notebook(notebook_id)
     topics = store.all("SELECT id,name,parent_id FROM topics WHERE notebook_id=? AND status='active' ORDER BY name,id",
                        notebook_id)
@@ -175,7 +177,8 @@ def project(store, notebook_id, kind, focus, lang, depth_mode):
         "id": f"relation:{row['id']}", "kind": "relation", "relationId": row["id"],
         "from": row["from_concept_id"], "to": row["to_concept_id"],
         "label": localized(row["labels_json"], lang) or row["type"],
-        "directed": row["type"] not in ("alternative", "related"),
+        "directed": row["type"] not in ("alternative", "related", "compares_with"),
+        "relationType": row["type"],
         "tone": {3: "accepted", 2: "pending", 1: "inferred"}[row["strength"]],
     } for row in relations]
     seen_suggestions = set()
@@ -192,18 +195,51 @@ def project(store, notebook_id, kind, focus, lang, depth_mode):
             if parent:
                 by_parent[parent].append(child)
     if kind == "source":
-        by_parent[focus_id] = source_roots.get(focus_id, [])
+        ordered = store.one("SELECT nodes_json FROM semantic_sources WHERE source_id=?", focus_id)
+        order = {item["id"]: i for i, item in enumerate(json.loads(ordered[0]).values())} if ordered else {}
+        by_parent[focus_id] = sorted(source_roots.get(focus_id, []), key=lambda identifier: order.get(identifier, len(order)))
+        for children in by_parent.values():
+            children.sort(key=lambda identifier: order.get(identifier, len(order)))
+    group_members = {}
+    topic_reviews = []
+    if kind == "topic":
+        topic_links = semantic_topics.links(store, notebook_id, focus_id)
+        for members in semantic_topics.components((row["first_id"], row["second_id"]) for row in topic_links
+                                                  if row["state"] == "accepted"):
+            identifier = f"equivalent:{members[0]}"
+            group_members[identifier] = members
+            nodes[identifier] = node(identifier, "ideaGroup", nodes[members[0]]["label"], focus_id, focus_id, len(members))
+            by_parent[focus_id].append(identifier)
+            by_parent[identifier] = members
+            for member in members:
+                for parent_id in memberships[member]:
+                    if member in by_parent[parent_id] and parent_id != identifier:
+                        by_parent[parent_id].remove(member)
+                memberships[member] = [identifier]
+                nodes[member].update(parentId=identifier, clusterId=identifier)
+        topic_reviews = [{"firstId": row["first_id"], "secondId": row["second_id"], "state": row["state"],
+                          "firstLabel": localized(row["first_name"], lang), "secondLabel": localized(row["second_name"], lang)}
+                         for row in topic_links if row["state"] in ("suggested", "accepted", "needs_review")]
     depths = {focus_id: 0}
     queue = [focus_id]
+    neighbors = defaultdict(set)
+    if hops is not None:
+        for edge in connections:
+            if edge["kind"] == "relation":
+                neighbors[edge["from"]].add(edge["to"])
+                neighbors[edge["to"]].add(edge["from"])
     for parent in queue:
-        for child in by_parent[parent]:
+        if hops is not None and depths[parent] >= hops:
+            continue
+        children = sorted(neighbors[parent]) if hops is not None else by_parent[parent]
+        for child in children:
             if kind == "source" and focus_id not in concept_sources[child]:
                 continue
             if child not in depths:
                 depths[child] = depths[parent] + 1
                 queue.append(child)
 
-    if depth_mode == "all":
+    if depth_mode == "all" or hops is not None:
         planned = dict.fromkeys(depths)
     else:
         limit = 1 if kind == "source" else 2
@@ -236,4 +272,8 @@ def project(store, notebook_id, kind, focus, lang, depth_mode):
         result["parent"] = {name: parent[name] for name in ("id", "kind", "label")}
     if hidden_descendants:
         result["hiddenDescendants"] = hidden_descendants
+    if group_members:
+        result["ideaGroups"] = {key: members for key, members in group_members.items() if key in visible}
+    if topic_reviews:
+        result["groupReviews"] = topic_reviews[:100]
     return result

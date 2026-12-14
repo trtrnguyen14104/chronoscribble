@@ -21,3 +21,5 @@ Fixtures use synthetic data, including fixed example UUIDs. The application gene
 Accepted evidence in a fixture represents synthetic review. Font and template names are version markers. Use real PDFs and renderer-generated SVG and PNG baselines to verify the product and its visual output.
 
 The quiz fixture asks about an accepted relation and leaves the definition of Pub/Sub out of scope. Distractors test shape and the public/private boundary. Production distractor quality requires T-25 and human review.
+
+`semantic-gold.json` has 16 authored Vietnamese and English records with separate development and hold-out topics. Rows label the source sentence, main idea, region and any additional ideas beyond sentence granularity. Edges express directed relations except symmetric comparisons. The benchmark renders the two-column PDF cases from their authored rows.

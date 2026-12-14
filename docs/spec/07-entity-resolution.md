@@ -12,6 +12,8 @@ An alias records text, language when known, origin, and acceptance. Only accepte
 
 ## Source-based node planning before extraction
 
+Standard semantic analysis follows D-13. Approved same-idea groups across source documents affect the topic graph projection and retain each source node. An exact, unique source-unit match carries approval across reanalysis. Split, ambiguous and absent matches require renewed review. An explicit different-idea judgment vetoes a proposed union. The heading-based protocol below applies to the explicit outline workflow and historical saved runs.
+
 The Python analysis worker derives a node plan from immutable source structure before it calls the extraction model. The plan includes substantive headings, labeled list items, and the study axis of recognizable tables. Each entry has a source block ID, exact label, parent when the source identifies one, and an action. The stable destination for an explicit entry is scoped to its notebook, source revision and block. The LLM receives labels and block IDs for the requested passages. It writes candidate content and copies evidence quotations.
 
 | Source evidence available before the call | Decision |

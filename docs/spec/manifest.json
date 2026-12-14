@@ -6,13 +6,13 @@
   "files": [
     {
       "path": "00-control-decisions-glossary.md",
-      "bytes": 7863,
-      "sha256": "306b9b6bf4b3c29412b78d26312582f2401f0a8aad7a543ffe8d5d69474266a2"
+      "bytes": 8025,
+      "sha256": "a68485ba75612c99d30bbb4a97f56836ad8ed58ddbaf4aa358283f6aa9db00a7"
     },
     {
       "path": "01-product-requirements.md",
-      "bytes": 9104,
-      "sha256": "36ea36648635f7f7d0148bfbb1eb05551a3e515707bcfe95337f7c917df1769a"
+      "bytes": 9115,
+      "sha256": "e66b64ad3ce4d92dc0f186264c3753d36e1bf721f1c47092f08feaf146377036"
     },
     {
       "path": "02-user-journeys-ux.md",
@@ -36,13 +36,13 @@
     },
     {
       "path": "06-qwen-extraction.md",
-      "bytes": 13468,
-      "sha256": "13ce9340f7a48a77a77a25fa6c908b9078fc80162475e7f45e9ef2216ef54e5c"
+      "bytes": 15559,
+      "sha256": "5b8be378f746a4bda08e91d567391b06ae4df9084cc36fdf725e81dca9572c3b"
     },
     {
       "path": "07-entity-resolution.md",
-      "bytes": 8726,
-      "sha256": "7c1b6eb10d8b1dea83d45c2c06b19f0cc0f193095d2ff73f93c849856fa56cfa"
+      "bytes": 9174,
+      "sha256": "e0b6c9ad244c772af1be2833f1de1c84336e6b2abf40bea69d4a0e4b97582de1"
     },
     {
       "path": "08-diagrams-render-export.md",
@@ -56,8 +56,8 @@
     },
     {
       "path": "10-api-contract.md",
-      "bytes": 13694,
-      "sha256": "994935437a4b4d0fc33a4534947969011907801ed15a519e767c5dc8efb0b480"
+      "bytes": 14045,
+      "sha256": "8831e4cd79d5cf3c71add7fe9e5a5725fee60e91bb9bbb0877bbd24ec6dd8c6d"
     },
     {
       "path": "11-jobs-consistency.md",
@@ -81,18 +81,18 @@
     },
     {
       "path": "15-delivery-plan.md",
-      "bytes": 6160,
-      "sha256": "62abb305bac9971dc1a0f05651c531201d4e7c90b19d9180d2c1ddba81d7ca97"
+      "bytes": 6045,
+      "sha256": "a7485b79aec18d19717bba2a49a5719dfc1e3a9eff024c61381c94fdfa10b656"
     },
     {
       "path": "16-acceptance-testing.md",
-      "bytes": 12700,
-      "sha256": "76a1505e611473466f925e026243deea7cd8f99e0cfb846d962047133d20447c"
+      "bytes": 12470,
+      "sha256": "1f5e286f88a9a0e960f0b20356ecbf8aa66699df779b75302c7772fed85cf3c9"
     },
     {
       "path": "17-traceability.md",
-      "bytes": 10676,
-      "sha256": "a6984b0f412ae31236bcade69804fb7bb76edb7dcb113983b06b2db11ccf05c8"
+      "bytes": 10704,
+      "sha256": "9b2599373506ca17b41c5e872b882ef55ac1b07f3f6026a24ff1c04613328038"
     },
     {
       "path": "18-risks-gates.md",

@@ -9,8 +9,8 @@ Coverage describes the scope verified on Python or under explicitly historical e
 | FR-03 | Import a drag-and-drop batch | P1 | WP-03 | T-03 | partial | `tests/ui/application.spec.ts`, `tests/python/test_local_backend.py` |
 | FR-04 | Parse sources and detect when OCR is required | P1 | WP-03 | T-04 | partial | `tests/python/test_local_backend.py` |
 | FR-05 | Preserve revision and chunk provenance | P1 | WP-02 | T-05 | partial | `tests/python/test_local_backend.py`, `tests/source-context.test.ts` |
-| FR-06 | Extract JSON through the selected model with bounded retries | P1 | WP-04 | T-06 | specified_not_implemented | — |
-| FR-07 | Publish validated draft concepts and link to source evidence | P1 | WP-05 | T-07 | partial | `tests/python/test_local_backend.py` |
+| FR-06 | Compare structured Jev and LLM decisions on shared source units | P1 | WP-04 | T-06 | partial | `tests/python/test_semantic_analysis.py` |
+| FR-07 | Publish anchored draft ideas, typed relations and topic review | P1 | WP-05 | T-07 | partial | `tests/python/test_semantic_analysis.py` |
 | FR-08 | Explore concepts and return to source context | P1 | WP-06 | T-08 | partial | `tests/ui/application.spec.ts`, `tests/source-context.test.ts` |
 | FR-09 | Merge, remap, and undo safely | P1 | WP-06 | T-09 | specified_not_implemented | — |
 | FR-10 | Manage topics and memberships manually | P1 | WP-07 | T-10 | partial | `tests/python/test_local_backend.py`, `tests/ui/application.spec.ts` |

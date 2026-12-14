@@ -5,6 +5,7 @@ from collections import defaultdict
 
 from .contracts import Reply, compact, match_revision, new_id, require, stamp
 from .graph import concept_hierarchy, project, resolve_concept
+from . import semantic_topics
 
 SEARCH_SOURCES = """
     SELECT s.rowid AS row_id,s.id,s.title,COALESCE(t.text,'') text
@@ -48,6 +49,7 @@ class NotebookContent:
             "getKnowledgeGraph": self.graph,
             "listRelations": self.list_relations,
             "getGraphRelation": self.get_graph_relation,
+            "reviewSemanticGroup": self.review_semantic_group,
             "listKnowledgeChanges": self.history,
         }
 
@@ -388,13 +390,24 @@ class NotebookContent:
         require(kind in ("notebook", "unfiled") or focus, 400, "INVALID_REQUEST", "Choose an item to open.")
         if kind == "concept":
             focus = resolve_concept(self.store, notebook, focus)
-        return project(self.store, notebook, kind, focus, request.query.get("lang", "vi"), request.query.get("depth"))
+        hops = request.query.get("hops")
+        require(hops is None or (kind == "concept" and hops in ("1", "2", "3")), 400,
+                "INVALID_REQUEST", "Select a concept and a distance from one to three hops.")
+        return project(self.store, notebook, kind, focus, request.query.get("lang", "vi"),
+                       request.query.get("depth"), int(hops) if hops is not None else None)
+
+    def review_semantic_group(self, _, p, body):
+        semantic_topics.review(self.store, p["notebookId"], p["topicId"], body["firstId"],
+                               body["secondId"], body["accepted"])
+        return Reply(status=204)
 
     def relation_view(self, notebook, row):
         claims = []
         edge_type = row["type"]
-        for claim in self.store.all("""SELECT c.*,sc.type,sc.note,sc.structural FROM relation_claims c
-                                     LEFT JOIN study_claims sc ON sc.claim_id=c.id WHERE relation_id=? ORDER BY c.id""",
+        for claim in self.store.all("""SELECT c.*,COALESCE(sr.type,sc.type) AS type,sc.note,sc.structural
+                                     FROM relation_claims c LEFT JOIN study_claims sc ON sc.claim_id=c.id
+                                     LEFT JOIN semantic_relations sr ON sr.claim_id=c.id
+                                     WHERE relation_id=? ORDER BY c.id""",
                                     row["id"]):
             edge_type = claim["type"] or edge_type
             claims.append({"id": claim["id"], "origin": claim["origin"], "reviewStatus": claim["review_status"],

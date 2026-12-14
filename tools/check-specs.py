@@ -126,7 +126,12 @@ def main():
     with sqlite3.connect(':memory:') as db:
         db.execute('PRAGMA foreign_keys=ON')
         db.executescript((CONTRACTS / 'storage-v2.sql').read_text(encoding='utf-8'))
+        for extension in load(CONTRACTS / 'schema-extensions.json'):
+            db.execute(extension['sql'])
+        db.executescript((CONTRACTS / 'semantic-storage.sql').read_text(encoding='utf-8'))
         result('sqlite_storage_v2_foreign_key_check', not db.execute('PRAGMA foreign_key_check').fetchall())
+    for task in ('decisions', 'writing'):
+        Draft202012Validator.check_schema(load(CONTRACTS / f'semantic-{task}.schema.json'))
 
     catalog = load(CONTRACTS / 'requirements.json')
     requirements = catalog['requirements']

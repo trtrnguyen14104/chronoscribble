@@ -24,6 +24,14 @@ The model wire contract is [study-extraction.schema.json](../../packages/contrac
 
 ## Extraction, coverage, and publication
 
+### Semantic analysis alpha
+
+Standard analysis follows D-13. The worker derives disjoint sentences, list items and table cell ranges from the complete normalized revision. Each citation has an immutable owning chunk. Heading text supplies context. Both decision engines use the same candidate builder with a local multilingual embedding index, nearby units and shared entities. The runtime reports lexical retrieval if the local model is unavailable. Live comparative evaluation requires the embedding model.
+
+With Jev enabled, Jev decides boundaries, content, equivalence and relations. Otherwise, embedding cosine and structural rules determine boundaries and the connected LLM answers the remaining questions. A shared writer generates the title, summary and Markdown after Python checks ownership and rejects conflicting unions. Each unit is assigned to a node or marked as noise or unresolved. Group summaries expose evidence through their children. A first run publishes valid material alongside unclassified passages. Reanalysis replaces published results when coverage is complete. Retry resumes accepted decisions and written notes.
+
+The [decision schema](../../packages/contracts/semantic-decisions.schema.json) and [writing schema](../../packages/contracts/semantic-writing.schema.json) define the two model responses. The heading-based protocol below continues to describe the explicit outline workflow and historical saved jobs.
+
 Freeze the source and connection revision. Send one normalized chunk, source structure and output language, with the system instructions separate from source data. Extract notes for substantive subheadings, defined terms and the study axis of a comparison table. The model definition and supplementary Markdown are limited to 480 and 600 Unicode code points respectively. Source-backed entries can use the full 2,000-code-point note field. A mention without an explanation has empty text fields. The model returns short quotes, an optional `parent`, and horizontal relations. Parents and relation endpoints can use chunk-local IDs or known names from the same revision. Every chunk receives the main section names and names available from earlier chunks.
 
 The worker sends the [source-based node plan](07-entity-resolution.md#source-based-node-planning-before-extraction) with the model request. On receipt, it repairs string IDs that violate the local pattern or collide. An overlong definition gets a shortened preview and a copy in the bounded Markdown field. The Markdown preview also uses an ellipsis when it reaches its limit. Validated quotations retain their original code-point ranges. The strict schema still applies after these repairs. Ambiguous relation endpoints are omitted with a diagnostic on the source analysis result.
@@ -59,6 +67,8 @@ The grouping preview uses candidate topics and extracted concepts. The target an
 If Jev cannot connect or returns no answers object, use the primary model and record `classifierFallback`. Invalid or missing probabilities can trigger voting or a primary-model folder suggestion. The app bounds candidate counts, validates IDs, and owns the commit decision. Jev probe failures are shown to the user for diagnosis.
 
 ## Evaluation and gate G-02
+
+The [semantic corpus](../../tests/fixtures/spec/semantic-gold.json) assigns eight documents to development and eight to hold-out, with both languages in each. Score ownership by the sentence's main idea and report additional ideas separately. Compare boundary precision and recall, retrieval recall, pairwise grouping, content loss, noise, typed edges and parents. Match nodes by shared units before scoring edges. Compare three-run mean precision after at least 70% grouping recall and at most 5% content loss per language. Within five percentage points, compare cost and then time. Keep both engines experimental if neither qualifies.
 
 Fixtures cover Vietnamese, English, auto language, code symbols, mentioned-only terms, negation, reversed directions, boilerplate, duplicate quotations, truncated JSON, malicious document instructions, mixed language, and source updates. Compare outputs against sources and human gold annotations. Another model can assist review but cannot provide the only ground truth.
 

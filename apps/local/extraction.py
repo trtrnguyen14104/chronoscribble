@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 from .contracts import CONTRACTS, AppError, Reply, compact, new_id, read_contract, require, stamp, unique_keys
 from .model_settings import checked_endpoint
+from .semantic_analysis import SemanticAnalysis
 from .sources import PDF_PARSER, TEXT_PARSER, normalize, normalize_source, parse_file, sha256
 from .vault import unseal
 from . import structure_recovery, study_extraction
@@ -218,6 +219,8 @@ class Extraction:
         job = self.sources.job(previous["id"])
         require(job["state"] not in ACTIVE, 409, "ANALYSIS_IN_PROGRESS", "This document is already being analyzed.")
         data = json.loads(previous["input_json"])
+        require(not data.get("semanticEngine"), 422, "SOURCE_OUTLINE_UNAVAILABLE",
+                "Open the document outline or retry semantic analysis.")
         chunks = self.analysis_chunks(notebook, revision, data.get("runId"))
         require(any(chunk["state"] != "complete" for chunk in chunks), 409, "SOURCE_CONTENT_UNAVAILABLE",
                 "No incomplete analysis is available for this revision.")
@@ -313,6 +316,11 @@ class Extraction:
             require(settings["structureOptions"] == previous_input.get("structureOptions"),
                     409, "ANALYSIS_RESTART_REQUIRED", "Reanalyze the source to change its structure options.")
         options = previous_input.get("structureOptions") if prior_run and not reset else settings.get("structureOptions")
+        semantic = (previous_input.get("semanticEngine") if prior_run and not reset
+                    else self.semantic_engine(connection, options))
+        if semantic == "jev":
+            require(connection["use_jev"] and connection["jev_key"], 409, "STRUCTURE_CLASSIFIER_REQUIRED",
+                    "Enable the saved Jev connection or reanalyze with the LLM decision engine.")
         if options is not None:
             require(connection["use_jev"] and connection["jev_key"], 409, "STRUCTURE_CLASSIFIER_REQUIRED",
                     "Enable Jev before recovering document structure.")
@@ -323,6 +331,11 @@ class Extraction:
                         409, "ANALYSIS_RESTART_REQUIRED", "Start a new analysis to use the changed structure settings.")
         if not previous_result.get("complete"):
             replaces_revision = replaces_revision or previous_input.get("replacesRevisionId")
+        if semantic:
+            published = self.store.one("SELECT revision_id FROM semantic_sources WHERE source_id=? AND revision_id<>?",
+                                       source["id"], revision)
+            if published:
+                replaces_revision = published[0]
         output_lang = previous_input.get("outputLang", settings["outputLang"]) if prior_run and not reset else settings["outputLang"]
         run_id = new_id() if reset or prior_run is None else prior_run
         if prior_run and not reset and all(row["state"] == "complete" for row in chunks):
@@ -332,9 +345,9 @@ class Extraction:
         job = self.sources.new_job("extract", notebook, {
             "provider": "connected", "explicit": True, "sourceId": source["id"], "revisionId": source["activeRevisionId"],
             "profileRevision": connection["revision"], "outputLang": output_lang,
-            "runId": run_id, "replace": reset or previous_input.get("replace", False),
+            "runId": run_id, "replace": reset or bool(replaces_revision) or previous_input.get("replace", False),
             "classify": prior_run is None or reset,
-            "promptHash": self.prompt_hash(options),
+            **({"semanticEngine": semantic} if semantic else {"promptHash": self.prompt_hash(options)}),
             **({"structureOptions": options, "structureVersion": structure_recovery.VERSION} if options is not None else {}),
             **({"replacesRevisionId": replaces_revision} if replaces_revision else {}),
             **({"automaticImport": True} if automatic_import else {}),
@@ -347,6 +360,12 @@ class Extraction:
         self.set_progress(job, "queued", sum(row["state"] == "complete" for row in chunks if not reset), len(chunks))
         self.wake.set()
         return self.sources.job(job)
+
+    @staticmethod
+    def semantic_engine(connection, options):
+        if options is not None:
+            return None
+        return "jev" if connection["use_jev"] and connection["jev_key"] else "llm"
 
     def prompt_hash(self, options):
         if options is None:
@@ -701,18 +720,20 @@ class Extraction:
         return next(iter(matches)) if len(matches) == 1 else None
 
     def save_study_relation(self, notebook, chunk_id, start, end, edge):
-        if edge["type"] == "includes" and self.store.one("""
+        if edge["type"] in ("includes", "prerequisite") and self.store.one("""
             WITH RECURSIVE descendants(id) AS (
                 SELECT ?
                 UNION
                 SELECT r.to_concept_id FROM descendants d JOIN relations r ON r.from_concept_id=d.id
-                WHERE r.notebook_id=? AND r.type='includes' AND EXISTS (
+                WHERE r.notebook_id=? AND r.type=? AND EXISTS (
                   SELECT 1 FROM relation_claims c WHERE c.relation_id=r.id AND c.review_status<>'rejected')
             )
             SELECT 1 FROM descendants WHERE id=?
-        """, end, notebook, start):
+        """, end, notebook, edge["type"], start):
             return None
-        evidence = (study_extraction.save_quote(self.store, notebook, chunk_id, edge["anchor"]),) if "anchor" in edge else ()
+        evidence = edge.get("evidence", ())
+        if "anchor" in edge:
+            evidence = (study_extraction.save_quote(self.store, notebook, chunk_id, edge["anchor"]),)
         return study_extraction.save_edge(self.store, notebook, chunk_id, start, end, edge["type"], edge["note"],
                                           evidence, structural=False)
 
@@ -721,12 +742,16 @@ class Extraction:
         job_id, notebook = job["id"], job["notebook_id"]
         self.check_current(job, data)
         options = data.get("structureOptions")
-        require(data["promptHash"] == self.prompt_hash(options) and sha256(job["input_json"]) == job["input_hash"],
+        require((data.get("semanticEngine") or data["promptHash"] == self.prompt_hash(options))
+                and sha256(job["input_json"]) == job["input_hash"],
                 409, "ANALYSIS_RESTART_REQUIRED", "The analysis instructions changed. Start a new analysis.")
         revision = data["revisionId"]
         row = self.store.one("SELECT text FROM source_texts WHERE revision_id=?", revision)
         require(row, 409, "SOURCE_CONTENT_UNAVAILABLE", "The saved document is missing. Upload it again.")
         text = row[0]
+        if data.get("semanticEngine"):
+            chunks = self.analysis_chunks(notebook, revision, data["runId"])
+            return await SemanticAnalysis(self, job, data).run(text, chunks)
         sections, tables = study_extraction.structure(text)
         explicit_structure = any(section["group"] for section in sections)
         chunks = self.analysis_chunks(notebook, revision, data["runId"])

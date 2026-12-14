@@ -3755,6 +3755,12 @@
               ],
               "default": "limited"
             }
+          },
+          {
+            "name": "hops",
+            "in": "query",
+            "description": "For a concept, traverse incoming and outgoing relations within this many hops.",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 3 }
           }
         ],
         "responses": {
@@ -3814,7 +3820,8 @@
                               "topic",
                               "concept",
                               "unfiled",
-                              "source"
+                              "source",
+                              "ideaGroup"
                             ]
                           },
                           "label": {
@@ -3881,6 +3888,7 @@
                             "type": "string",
                             "format": "uuid"
                           },
+                          "relationType": { "type": "string" },
                           "label": {
                             "type": "string"
                           },
@@ -3908,6 +3916,29 @@
                         "additionalProperties": false
                       },
                       "maxItems": 800
+                    },
+                    "ideaGroups": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": { "$ref": "domain.schema.json#/$defs/Id" }
+                      }
+                    },
+                    "groupReviews": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["firstId", "secondId", "firstLabel", "secondLabel", "state"],
+                        "properties": {
+                          "firstId": { "$ref": "domain.schema.json#/$defs/Id" },
+                          "secondId": { "$ref": "domain.schema.json#/$defs/Id" },
+                          "firstLabel": { "type": "string" },
+                          "secondLabel": { "type": "string" },
+                          "state": { "enum": ["suggested", "accepted", "needs_review"] }
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -3925,6 +3956,35 @@
             }
           }
         }
+      }
+    },
+    "/notebooks/{notebookId}/topics/{topicId}/semantic-group-review": {
+      "post": {
+        "operationId": "reviewSemanticGroup",
+        "summary": "Approve or remove a topic graph grouping",
+        "parameters": [
+          { "name": "notebookId", "in": "path", "required": true, "schema": { "$ref": "domain.schema.json#/$defs/Id" } },
+          { "name": "topicId", "in": "path", "required": true, "schema": { "$ref": "domain.schema.json#/$defs/Id" } },
+          { "$ref": "#/components/parameters/Csrf" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["firstId", "secondId", "accepted"],
+                "properties": {
+                  "firstId": { "$ref": "domain.schema.json#/$defs/Id" },
+                  "secondId": { "$ref": "domain.schema.json#/$defs/Id" },
+                  "accepted": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "204": { "description": "Topic graph grouping updated" } }
       }
     },
     "/notebooks/{notebookId}/graph/relations/{relationId}": {
@@ -4147,6 +4207,9 @@
                     },
                     "sourceDrafts": { "type": "boolean" },
                     "sourceDraftsOutdated": { "type": "boolean" },
+                    "semanticEngine": { "enum": ["jev", "llm"] },
+                    "semanticRevisionId": { "$ref": "domain.schema.json#/$defs/Id" },
+                    "semanticCandidates": { "enum": ["embedding", "lexical"] },
                     "ambiguousRelations": { "type": "integer", "minimum": 0 },
                     "draftOutline": {
                       "$ref": "#/components/schemas/DraftSourceOutline"
@@ -4239,6 +4302,19 @@
                             "type": "array",
                             "items": {
                               "type": "string"
+                            }
+                          },
+                          "unclassified": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["start", "end", "text"],
+                              "properties": {
+                                "start": { "type": "integer", "minimum": 0 },
+                                "end": { "type": "integer", "minimum": 1 },
+                                "text": { "type": "string", "maxLength": 600 }
+                              }
                             }
                           }
                         }
@@ -6476,6 +6552,8 @@
           },
           "structureWarnings": { "type": "array", "items": { "type": "string" } },
           "ambiguousRelations": { "type": "integer", "minimum": 0 },
+          "semanticEngine": { "enum": ["jev", "llm"] },
+          "semanticCandidates": { "enum": ["embedding", "lexical"] },
           "classifier": {
             "enum": [
               "llm",

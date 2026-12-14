@@ -4,7 +4,13 @@ import { api, type Job, type Preferences, type Source } from './api';
 import { AnimatedCircularProgressBar } from './GraphEffects';
 import { sourceHref } from './source-context';
 
-type Missing = { chunkId: string; index: number; code: string; sections: string[] };
+type Missing = {
+  chunkId: string;
+  index: number;
+  code: string;
+  sections: string[];
+  unclassified?: { start: number; end: number; text: string }[];
+};
 type OutlineEntry = {
   id: string;
   parentId: string | null;
@@ -24,6 +30,9 @@ type Analysis = {
   sourceDrafts?: boolean;
   sourceDraftsOutdated?: boolean;
   ambiguousRelations?: number;
+  semanticEngine?: 'jev' | 'llm';
+  semanticRevisionId?: string;
+  semanticCandidates?: 'embedding' | 'lexical';
   draftOutline?: { sourceRevisionId: string; entries: OutlineEntry[]; warnings: string[] };
   estimate: {
     chunks: number;
@@ -44,6 +53,8 @@ function analysisLabel(state: string, stage: string, lang: string) {
   if (state === 'running') {
     if (stage === 'classify') return c('Đang xác định chủ đề', 'Classifying topic');
     if (stage === 'structure') return c('Đang dựng dàn ý tài liệu', 'Recovering document outline');
+    if (stage === 'semantic_decisions') return c('Đang phân nhóm các ý', 'Grouping ideas');
+    if (stage === 'semantic_writing') return c('Đang viết ghi chú', 'Writing study notes');
     if (stage === 'retry') return c('Đang thử lại đoạn hiện tại', 'Retrying current chunk');
     return c('Đang phân tích', 'Analyzing');
   }
@@ -153,10 +164,6 @@ export function SourceAnalysis({
     )
       return;
     if (action !== 'cancel' && action !== 'source' && !confirmEstimate()) return;
-    const structure =
-      result?.canRecoverStructure && (action === 'start' || action === 'reanalyze')
-        ? { structureOptions: { extractConcepts: true } }
-        : {};
     setBusy(true);
     setError('');
     try {
@@ -178,11 +185,10 @@ export function SourceAnalysis({
                   outputLang: preferences?.outputLang ?? 'auto',
                   allowInferred: preferences?.allowInferred ?? false,
                   confirmEstimate: true,
-                  ...structure,
                 }
               : action === 'source'
                 ? { sourceOnly: true }
-                : { confirmEstimate: true, ...structure },
+                : { confirmEstimate: true },
       });
       if (result) setResult({ ...result, job: updated });
       setReload((value) => value + 1);
@@ -249,6 +255,12 @@ export function SourceAnalysis({
           {result?.sourceDrafts && (
             <small>{c('Đã có bản nháp từ tài liệu', 'Source-backed drafts available')}</small>
           )}
+          {result?.semanticEngine && (
+            <small>
+              {c('Phân tích theo ý thử nghiệm', 'Experimental idea analysis')} ·{' '}
+              {result.semanticEngine === 'jev' ? 'Jev' : 'LLM'}
+            </small>
+          )}
           {active && !!job.progress.total && (
             <small>
               {job.progress.completed}/{job.progress.total} {c('đoạn đã xử lý', 'chunks processed')}
@@ -295,24 +307,61 @@ export function SourceAnalysis({
           )
         )}
       </div>
-      {!active && missing.length > 0 && (!result?.sourceDrafts || result.sourceDraftsOutdated) && (
-        <button className="secondary" disabled={busy} onClick={() => void perform('source')}>
-          {result?.sourceDraftsOutdated
-            ? c('Cập nhật node từ tài liệu', 'Refresh nodes from source')
-            : c('Dựng node từ tài liệu', 'Build nodes from source')}
-        </button>
-      )}
+      {!active &&
+        missing.length > 0 &&
+        !result?.semanticEngine &&
+        (!result?.sourceDrafts || result.sourceDraftsOutdated) && (
+          <button className="secondary" disabled={busy} onClick={() => void perform('source')}>
+            {result?.sourceDraftsOutdated
+              ? c('Cập nhật node từ tài liệu', 'Refresh nodes from source')
+              : c('Dựng node từ tài liệu', 'Build nodes from source')}
+          </button>
+        )}
       {result?.canRecoverStructure && !active && (
         <p className="source-classifier-notice" id={noticeId}>
           {c(
-            'Jev đang bật trong Cài đặt. Khi bạn bấm phân tích, ứng dụng có thể gửi trích đoạn ngắn qua kết nối Jev đã lưu để dựng dàn ý.',
-            'Jev is enabled in Settings. Starting analysis may send short excerpts to your saved Jev connection to recover the outline.',
+            'Jev đang bật. Phân tích sẽ gửi trích đoạn qua kết nối Jev để phân loại, gom ý và xác định quan hệ.',
+            'Jev is enabled. Analysis sends excerpts to your Jev connection to classify and group ideas and identify relationships.',
           )}
         </p>
       )}
       {result?.draftOutline && (
         <DraftOutline outline={result.draftOutline} sourceId={id} root={root} lang={lang} />
       )}
+      {result?.semanticCandidates === 'lexical' && (
+        <small>
+          {c(
+            'Ứng viên được tìm theo từ khóa. Chưa có mô hình embedding cục bộ.',
+            'Candidates were found by keywords. The local embedding model is unavailable.',
+          )}
+        </small>
+      )}
+      {!active &&
+        result?.semanticRevisionId &&
+        missing.some((item) => item.unclassified?.length) && (
+          <details>
+            <summary>{c('Chưa phân loại', 'Unclassified')}</summary>
+            <ul>
+              {missing.flatMap((item) =>
+                (item.unclassified ?? []).map((unit) => (
+                  <li key={`${item.chunkId}:${unit.start}`}>
+                    <a
+                      href={`#${sourceHref(root, {
+                        sourceId: id,
+                        sourceRevisionId: result.semanticRevisionId!,
+                        chunkId: item.chunkId,
+                        start: unit.start,
+                        end: unit.end,
+                      })}`}
+                    >
+                      {unit.text}
+                    </a>
+                  </li>
+                )),
+              )}
+            </ul>
+          </details>
+        )}
       {(error || job?.error) && <p role="alert">{error || job?.error?.message}</p>}
       {!!result?.ambiguousRelations && (
         <p role="status">

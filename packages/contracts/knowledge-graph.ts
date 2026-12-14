@@ -1,4 +1,4 @@
-export type GraphKind = 'notebook' | 'topic' | 'concept' | 'unfiled' | 'source';
+export type GraphKind = 'notebook' | 'topic' | 'concept' | 'unfiled' | 'source' | 'ideaGroup';
 export type GraphEdgeKind = 'hierarchy' | 'relation' | 'suggestion' | 'aggregate';
 export type GraphTone = 'accepted' | 'pending' | 'inferred';
 export type GraphNode = {
@@ -17,6 +17,7 @@ export type GraphEdge = {
   from: string;
   to: string;
   relationId?: string;
+  relationType?: string;
   label?: string;
   tone?: GraphTone;
   directed?: boolean;
@@ -32,4 +33,12 @@ export type KnowledgeGraphView = {
   hiddenDescendants?: number;
   nodes: GraphNode[];
   edges: GraphEdge[];
+  ideaGroups?: Record<string, string[]>;
+  groupReviews?: {
+    firstId: string;
+    secondId: string;
+    firstLabel: string;
+    secondLabel: string;
+    state: 'suggested' | 'accepted' | 'needs_review';
+  }[];
 };

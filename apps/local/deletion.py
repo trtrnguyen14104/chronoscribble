@@ -130,6 +130,8 @@ class Deletion:
         evidence = self.ids("SELECT id FROM evidence WHERE chunk_id IN (SELECT value FROM json_each(?))",
                             compact(sorted(chunks)))
         references = {identifier} | revision_ids | chunks | evidence
+        semantic_ids = self.ids("""SELECT json_extract(n.value,'$.id')
+                                FROM semantic_sources ss,json_each(ss.nodes_json) n WHERE ss.source_id=?""", identifier)
         jobs = self.ids("""SELECT j.id FROM jobs j LEFT JOIN extraction_drafts d ON d.job_id=j.id
             WHERE j.notebook_id=? AND EXISTS (SELECT 1 FROM json_each(?) WHERE
             instr(j.input_json,value)>0 OR instr(j.result_json,value)>0 OR instr(d.payload_json,value)>0)
@@ -144,8 +146,11 @@ class Deletion:
         affected = self.remove_evidence(notebook, evidence)
         self.store.run("""
             DELETE FROM study_identity WHERE substr(fingerprint,1,36) IN (SELECT value FROM json_each(?))
+            OR fingerprint GLOB ?
             OR concept_id IN (SELECT id FROM concepts WHERE notebook_id=? AND status='deleted')
-        """, compact(sorted(chunks)), notebook)
+        """, compact(sorted(chunks)), f"semantic:{identifier}:*", notebook)
+        self.remove("semantic_topic_links", "first_id", semantic_ids)
+        self.remove("semantic_topic_links", "second_id", semantic_ids)
         references |= affected
         jobs |= self.remove_snapshots(notebook, references)
         self.check_idle(jobs)

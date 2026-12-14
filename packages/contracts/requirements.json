@@ -108,17 +108,23 @@
     },
     {
       "id": "FR-06",
-      "title": "Extract study notes through the selected model with bounded content and transport retries",
+      "title": "Derive ideas, boundaries and typed relations from validated source-unit decisions",
       "phase": "P1",
       "module": "Extraction",
       "workPackage": "WP-04",
       "acceptanceTest": "T-06",
       "sourceStatus": "baseline_specification",
-      "coverage": "specified_not_implemented"
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_semantic_analysis.py",
+          "scope": "Provider fixtures for both engines, exclusive source ownership, conflict rejection and resumable partial publication."
+        }
+      ]
     },
     {
       "id": "FR-07",
-      "title": "Publish validated study notes as drafts with anchored quotations",
+      "title": "Publish anchored draft ideas with visible coverage, typed relations and topic review",
       "phase": "P1",
       "module": "Knowledge",
       "workPackage": "WP-05",
@@ -133,6 +139,10 @@
         {
           "path": "tests/python/test_analysis.py",
           "scope": "Explicit draft-outline opt-in, exact source anchors, validated candidate quotes, and preserved prior evidence when the classifier fails."
+        },
+        {
+          "path": "tests/python/test_semantic_analysis.py",
+          "scope": "Partial graph, relationship hops, review of topic groups and approval replay."
         }
       ]
     },

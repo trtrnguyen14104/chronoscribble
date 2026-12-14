@@ -58,6 +58,8 @@ Source analysis and the study job result can report `ambiguousRelations`. The co
 
 Source analysis includes `sourceDrafts` while an incomplete run has source-backed drafts and `sourceDraftsOutdated` when those drafts can be refreshed. `POST /analysis/retry` with `sourceOnly: true` publishes or refreshes source-backed drafts for a terminal incomplete run and returns the existing job. The action uses the saved revision, requires no model connection, and preserves the original coverage and error.
 
+Semantic source analysis exposes the decision engine, candidate retrieval mode and exact unclassified ranges in `missing`. Concept projection accepts `hops=1..3` and visits incoming and outgoing relations while preserving direction. Topic projection exposes groups and reviews. The topic semantic group review mutation accepts or removes a proposal.
+
 The knowledge graph projection supports `kind=source` with the source ID. With `depth=limited`, it returns the focus node and two levels of descendants through hierarchy and accepted inclusion relationships. Edges link returned nodes, and `hiddenDescendants` counts deeper descendants. The canvas requests `kind=notebook&depth=all` for **Show all**, subject to the projection's size limits.
 
 GET `/notebooks/{notebookId}/tree` also returns note placements for Notebook overview. Each placement identifies the inclusion parent and a source with supporting evidence when available. The same parent selection rules apply to the tree and canvas.

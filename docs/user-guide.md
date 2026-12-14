@@ -42,13 +42,13 @@ After you enable analysis, use **Analyze** on any saved document. You can change
 
 Valid nodes appear in the graph as drafts. Open a node to read its notes and the linked evidence. A dashed relationship indicates a model inference. Use **Edit summary** to keep your own version of the summary.
 
-With a permitted Jev connection enabled in Settings, **Analyze** and **Reanalyze** may send short excerpts to Jev to recover the outline. The primary model extracts concepts. Open items in **Draft outline** to jump to their original source. **Needs review** marks an uncertain boundary or parent.
+Analysis groups source sentences into ideas. With Jev enabled, the app sends excerpts to Jev for boundary, grouping and relation decisions. With Jev off, local similarity and structure guide the boundaries and the primary model makes the remaining decisions. The primary model writes the notes in either mode. [Local embedding setup](development.md#measure-semantic-analysis).
 
-The analysis panel shows incomplete chunks and their errors. Drafts from explicit source headings and tables can appear while model analysis is still running. For an older incomplete run, **Build nodes from source** recovers these drafts locally. Use **Retry incomplete chunks** to resume model work or **Cancel analysis** to stop. **Reanalyze** uses the saved document and keeps each old result until its complete replacement is available.
+The first run displays any validated notes and lists unresolved source passages under **Unclassified**. Select a passage to open its original location. Use **Retry incomplete chunks** to resume or **Cancel analysis** to stop. **Reanalyze** keeps published results until replacement coverage is complete. Older outline runs can still offer **Build nodes from source** or **Refresh nodes from source**.
 
 For PDFs, a citation opens the original page. The reader highlights a table cell when its position is available and displays the exact citation text alongside the page.
 
-The graph starts at the notebook root and its main branches. Open a concept to see it and its direct children clearly. The next level fades slightly, and deeper nodes can be explored by going down another level or selecting **Show all nodes**. Use **Go to parent branch** to move up. If an older incomplete source has comparison drafts, **Refresh nodes from source** rebuilds their contents and hierarchy locally. For pasted Markdown, use **Citation text** to select an exact range and **Formatted Markdown** to return to the reading view.
+Open a concept and select one to three **Relationship hops** to follow its incoming and outgoing connections. The **Hierarchy** option shows its branch. When documents in a topic are analyzed, review cross-document suggestions under **Group ideas across documents** on the topic graph. Approved groups let you open the original notes. A group whose source ownership changed is flagged for renewed review.
 
 ## Export a diagram
 
