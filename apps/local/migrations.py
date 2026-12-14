@@ -12,6 +12,7 @@ LEDGER = "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_a
 OPTIONAL = {"model_connection", "model_usage", "analysis_links", "study_maps", "study_versions", "study_highlights"}
 STUDY_TABLES = {"study_content", "study_claims", "study_chunks", "study_identity"}
 USAGE_TABLES = {"jev_usage"}
+SEMANTIC_TABLES = {"semantic_sources", "semantic_relations", "semantic_topic_links"}
 SCHEMA = "SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'"
 SQL_TOKEN = re.compile(r"""'(?:''|[^'])*'|"(?:""|[^"])*"|\w+|[^\s]""")
 
@@ -22,7 +23,11 @@ def shape(db):
 
 @lru_cache(maxsize=1)
 def extensions():
-    return read_contract("schema-extensions.json")
+    sql = (CONTRACTS / "semantic-storage.sql").read_text(encoding="utf-8")
+    return [*read_contract("schema-extensions.json"), *(
+        {"name": statement.split()[2], "sql": statement.strip()}
+        for statement in sql.split(";") if statement.strip()
+    )]
 
 
 @lru_cache(maxsize=1)
@@ -43,12 +48,14 @@ def schema_generation(db, *, allow_missing_extensions=False):
             "UNSUPPORTED_SCHEMA", "This workspace schema is unknown. Keep the original and open it with its previous version.")
     if "schema_migrations" in actual:
         versions = [row[0] for row in db.execute("SELECT version FROM schema_migrations ORDER BY version")]
-        require((versions == [1] and missing <= STUDY_TABLES | USAGE_TABLES)
-                or (versions == [1, 2] and missing <= USAGE_TABLES) or (versions == [1, 2, 3] and not missing),
+        require((versions == [1] and missing <= STUDY_TABLES | USAGE_TABLES | SEMANTIC_TABLES)
+                or (versions == [1, 2] and missing <= USAGE_TABLES | SEMANTIC_TABLES)
+                or (versions == [1, 2, 3] and missing <= SEMANTIC_TABLES)
+                or (versions == [1, 2, 3, 4] and not missing),
                 422, "UNSUPPORTED_SCHEMA", "This workspace migration history is unsupported.")
         return versions[-1]
     optional = ({extension["name"] for extension in extensions()} if allow_missing_extensions
-                else OPTIONAL | STUDY_TABLES | USAGE_TABLES)
+                else OPTIONAL | STUDY_TABLES | USAGE_TABLES | SEMANTIC_TABLES)
     require(missing <= optional | {"schema_migrations"}, 422, "UNSUPPORTED_SCHEMA",
             "This workspace is missing required storage tables.")
     return 0
@@ -73,7 +80,7 @@ def snapshot_before_migration(database):
 
 def migrate(db, *, database=None):
     generation = schema_generation(db, allow_missing_extensions=True)
-    if generation == 3:
+    if generation == 4:
         return
     if database:
         snapshot_before_migration(database)
@@ -82,7 +89,7 @@ def migrate(db, *, database=None):
             db.execute(extension["sql"])
     if generation:
         db.executemany("INSERT INTO schema_migrations VALUES (?,?)",
-                       [(version, stamp()) for version in range(generation + 1, 4)])
+                       [(version, stamp()) for version in range(generation + 1, 5)])
         return
     # Older builds required this setting to import. Ask for fresh permission to Analyze.
     db.execute("UPDATE model_connection SET auto_analyze=0")
@@ -99,4 +106,5 @@ def migrate(db, *, database=None):
     db.execute("INSERT INTO schema_migrations VALUES (1,?)", (now,))
     db.execute("INSERT INTO schema_migrations VALUES (2,?)", (now,))
     db.execute("INSERT INTO schema_migrations VALUES (3,?)", (now,))
+    db.execute("INSERT INTO schema_migrations VALUES (4,?)", (now,))
 

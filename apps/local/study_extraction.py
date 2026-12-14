@@ -1,3 +1,4 @@
+import json
 import re
 from collections import defaultdict
 from itertools import pairwise
@@ -396,7 +397,7 @@ def save_quote(store, notebook, chunk, anchor):
     return identifier
 
 
-def save_node(store, notebook, chunk, node, lang, level, scope=None):
+def save_node(store, notebook, chunk, node, lang, level, scope=None, *, citations=None, semantic=False):
     anchors = node["anchors"]
     name = node["name"]
     meaningful = [anchor for anchor in anchors if key(anchor[2]) != key(name)]
@@ -409,7 +410,7 @@ def save_node(store, notebook, chunk, node, lang, level, scope=None):
         WHERE c.notebook_id=? AND c.status='active' AND i.fingerprint=? LIMIT 2
     """, notebook, scope) if scope else []
     scope_prefix = scope.rsplit(":", 1)[0] + ":*" if scope else None
-    matches = scoped or store.all("""
+    matches = scoped if semantic else scoped or store.all("""
         SELECT DISTINCT c.id FROM study_identity i JOIN concepts c ON c.id=i.concept_id
         WHERE c.notebook_id=? AND c.status='active' AND i.fingerprint IN (SELECT value FROM json_each(?))
           AND NOT EXISTS (SELECT 1 FROM study_identity x WHERE x.concept_id=c.id
@@ -424,17 +425,19 @@ def save_node(store, notebook, chunk, node, lang, level, scope=None):
             AND e.chunk_id=? AND e.start_cp<? AND e.end_cp>?
         """, notebook, same_chunk, chunk, last, first)
     identifier = matches[0][0] if len(matches) == 1 else None
-    evidence = {save_quote(store, notebook, chunk, anchor) for anchor in anchors}
+    evidence = ({save_quote(store, notebook, chunk, anchor) for anchor in anchors}
+                if citations is None else set(citations))
     previous = None
     if identifier:
         previous = store.one("""
             SELECT cc.id FROM concept_contents cc JOIN study_content sc ON sc.content_id=cc.id
             WHERE cc.concept_id=? AND cc.lang=? AND cc.origin='extracted' AND cc.summary=? AND sc.markdown=?
+            AND (?=0 OR cc.name=?)
             AND (SELECT count(*) FROM concept_content_evidence x WHERE x.content_id=cc.id)=?
             AND NOT EXISTS (SELECT 1 FROM concept_content_evidence x WHERE x.content_id=cc.id
                             AND x.evidence_id NOT IN (SELECT value FROM json_each(?)))
             AND cc.review_status<>'rejected' LIMIT 1
-        """, identifier, lang, node["definition"], node["md"], len(evidence), compact(sorted(evidence)))
+        """, identifier, lang, node["definition"], node["md"], semantic, name, len(evidence), compact(sorted(evidence)))
     status = "explained" if node["definition"] else "mentioned_only"
     if not identifier:
         identifier = new_id()
@@ -458,6 +461,12 @@ def save_node(store, notebook, chunk, node, lang, level, scope=None):
     store.run("""UPDATE concepts SET preferred_content_id=CASE WHEN preferred_content_id IS NULL THEN ?
                ELSE preferred_content_id END, content_status=CASE WHEN ?='explained' THEN 'explained'
                ELSE content_status END, revision=revision+1 WHERE id=?""", content, status, identifier)
+    if semantic:
+        labels = json.loads(store.one("SELECT names_json FROM concepts WHERE id=?", identifier)[0])
+        labels[lang] = name
+        store.run("""UPDATE concepts SET names_json=? WHERE id=? AND COALESCE(user_note,'')=''
+                     AND NOT EXISTS (SELECT 1 FROM concept_contents WHERE concept_id=? AND origin='user')""",
+                  compact(labels), identifier, identifier)
     return identifier, content
 
 
@@ -469,40 +478,47 @@ LABELS = {
     "leads_to": {"vi": "dẫn đến", "en": "leads to"},
     "example_of": {"vi": "là ví dụ của", "en": "example of"},
     "related": {"vi": "liên quan", "en": "related to"},
+    "causes": {"vi": "gây ra", "en": "causes"},
+    "compares_with": {"vi": "so sánh với", "en": "compares with"},
 }
 
 
 def save_edge(store, notebook, chunk, first, second, edge_type, note="", evidence=(), *, structural=None):
     if first == second:
         return None
-    if edge_type == "alternative":
+    if edge_type in ("alternative", "compares_with"):
         first, second = sorted((first, second))
     structural = bool(evidence) if structural is None else structural
     previous = store.one("""
         SELECT sc.claim_id,r.id FROM relations r JOIN relation_claims c ON c.relation_id=r.id
-        JOIN study_claims sc ON sc.claim_id=c.id
+        JOIN study_claims sc ON sc.claim_id=c.id LEFT JOIN semantic_relations sr ON sr.claim_id=sc.claim_id
         WHERE r.notebook_id=? AND r.from_concept_id=? AND r.to_concept_id=?
-        AND sc.type=? AND sc.chunk_id=? AND sc.structural=? AND c.review_status<>'rejected'
+        AND COALESCE(sr.type,sc.type)=? AND sc.chunk_id=? AND sc.structural=? AND c.review_status<>'rejected'
     """, notebook, first, second, edge_type, chunk, int(structural))
     if previous:
         existing = {row[0] for row in store.all(
             "SELECT evidence_id FROM relation_claim_evidence WHERE claim_id=?", previous[0])}
-        if not structural or existing == set(evidence):
+        if existing == set(evidence) or (not structural and not evidence):
             return previous[0]
     relation = store.one("""
         SELECT r.id FROM relations r JOIN relation_claims c ON c.relation_id=r.id
-        JOIN study_claims sc ON sc.claim_id=c.id WHERE r.notebook_id=? AND r.from_concept_id=?
-        AND r.to_concept_id=? AND sc.type=? LIMIT 1
+        JOIN study_claims sc ON sc.claim_id=c.id LEFT JOIN semantic_relations sr ON sr.claim_id=sc.claim_id
+        WHERE r.notebook_id=? AND r.from_concept_id=? AND r.to_concept_id=?
+        AND COALESCE(sr.type,sc.type)=? LIMIT 1
     """, notebook, first, second, edge_type)
     identifier = relation[0] if relation else new_id()
     if not relation:
-        sql_type = "other" if edge_type in ("example_of", "related") else edge_type
+        sql_type = {"causes": "leads_to", "compares_with": "other", "example_of": "other",
+                    "related": "other"}.get(edge_type, edge_type)
         store.run("INSERT INTO relations VALUES (?,?,?,?,?,?,1)", identifier, notebook, first, second,
                   sql_type, compact(LABELS[edge_type]))
     claim = new_id()
     store.run("INSERT INTO relation_claims VALUES (?,?,?,?,'pending',NULL,NULL)",
               claim, notebook, identifier, "stated" if structural else "inferred")
-    store.run("INSERT INTO study_claims VALUES (?,?,?,?,?)", claim, chunk, edge_type, note, int(structural))
+    stored_type = {"causes": "leads_to", "compares_with": "related"}.get(edge_type, edge_type)
+    store.run("INSERT INTO study_claims VALUES (?,?,?,?,?)", claim, chunk, stored_type, note, int(structural))
+    if edge_type != stored_type:
+        store.run("INSERT INTO semantic_relations VALUES (?,?)", claim, edge_type)
     for evidence_id in set(evidence):
         store.run("INSERT INTO relation_claim_evidence VALUES (?,?,?)", notebook, claim, evidence_id)
     return claim

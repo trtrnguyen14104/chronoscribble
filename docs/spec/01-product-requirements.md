@@ -34,8 +34,8 @@ Requirement and test IDs are stable across documents. [Machine-readable requirem
 | FR-03 | Import a drag-and-drop batch and report errors per file | P1 | T-03 |
 | FR-04 | Parse text, detect sources that require OCR, and retain original bytes | P1 | T-04 |
 | FR-05 | Manage source revisions and chunks with provenance | P1 | T-05 |
-| FR-06 | Obtain schema-conformant JSON from the chosen model with adapter-specific retry limits | P1 | T-06 |
-| FR-07 | Publish validated extraction as draft study notes with anchored quotations and progress | P1 | T-07 |
+| FR-06 | Derive ideas, boundaries and typed relations using validated decisions on source units | P1 | T-06 |
+| FR-07 | Publish draft notes with exclusive source-unit ownership, anchored quotations and visible coverage | P1 | T-07 |
 | FR-08 | Open terms as concepts, add material, and return to the original context | P1 | T-08 |
 | FR-09 | Resolve ambiguous merges, remap edges, and undo safely | P1 | T-09 |
 | FR-10 | Create topics and child topics manually with many-to-many membership | P1 | T-10 |

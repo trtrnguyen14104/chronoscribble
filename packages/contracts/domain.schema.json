@@ -917,7 +917,9 @@
             "uses",
             "other",
             "example_of",
-            "related"
+            "related",
+            "causes",
+            "compares_with"
           ]
         },
         "labels": {
@@ -1314,7 +1316,9 @@
             "uses",
             "other",
             "example_of",
-            "related"
+            "related",
+            "causes",
+            "compares_with"
           ]
         },
         "originSnapshot": {

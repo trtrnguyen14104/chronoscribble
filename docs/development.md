@@ -32,6 +32,20 @@ npm run check
 
 Build before running the backend or browser suite on its own. The browser suite starts its own Python service on an ephemeral port with a temporary workspace. Backend and browser checks cover import without permission, explicit Analyze via a loopback test provider, and saved results. CI records the tested commit and runtime file digests after Windows checks pass. [GitHub Actions workflow](../.github/workflows/ci.yml).
 
+## Measure semantic analysis
+
+Install the optional embedding runtime and pinned public E5 model. The installer places model files under the local workspace directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r apps/local/requirements-semantic.txt
+.\.venv\Scripts\python.exe tools/install_semantic_model.py
+.\.venv\Scripts\python.exe -m tools.benchmark_semantic --split dev
+```
+
+The offline runner measures source parsing, sentence alignment and the embedding boundary baseline. Use `--split holdout` after freezing parameters. Add `--live` to compare the three-run Jev and LLM results with the dedicated `CHRONOSCRIBBLE_BENCH_PRIMARY_URL`, `CHRONOSCRIBBLE_BENCH_PRIMARY_MODEL`, `CHRONOSCRIBBLE_BENCH_JEV_MODEL` and `CHRONOSCRIBBLE_BENCH_JEV_KEY` settings. The existing optional primary preset and key also apply. The live runner sends the authored benchmark corpus and records costs when the provider reports them.
+
+On 14 December 2026, the Windows offline run aligned 35/35 development units and 40/40 hold-out units. The hold-out baseline matched 7 of 8 annotated boundaries and proposed 20 boundaries in total. One hold-out sentence carried an additional idea beyond the main sentence label. These results cover source preparation and embedding boundaries. Engine selection requires live decisions.
+
 ## Measure Jev topic suggestions
 
 Run the three comparison arms against the [synthetic Vietnamese and English corpus](../tests/fixtures/jev-gold.json). The default run starts a temporary workspace and simulates provider responses, including classifier overload and extraction repair.

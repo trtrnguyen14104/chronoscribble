@@ -634,11 +634,16 @@ class Sources:
                         result["sourceDraftsOutdated"] = True
                 code = info.get("code") or (job.get("error") or {}).get("code")
                 missing.append({"chunkId": chunk["id"], "index": chunk["chunk_index"],
-                                "code": code or "NOT_PROCESSED", "sections": info.get("missing", [])})
+                                "code": code or "NOT_PROCESSED", "sections": info.get("missing", []),
+                                **({"unclassified": info["unclassified"]} if info.get("unclassified") else {})})
             result.update(missing=missing, replacing=bool(missing) and bool(data.get("replace")))
+            if data.get("semanticEngine"):
+                result["semanticEngine"] = data["semanticEngine"]
+                result["semanticRevisionId"] = source["activeRevisionId"]
             if row["result_json"]:
                 output = json.loads(row["result_json"])
-                result.update({field: output[field] for field in ("classifier", "classifierFallback", "ambiguousRelations")
+                result.update({field: output[field] for field in (
+                    "classifier", "classifierFallback", "ambiguousRelations", "semanticCandidates")
                                if field in output})
             else:
                 output = {}

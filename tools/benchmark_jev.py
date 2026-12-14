@@ -331,6 +331,8 @@ async def run(cases, *, live=False):
 
             app.models.provider_request = observe
             app.extraction.infer_study = infer_trial
+            # This experiment compares topic hints on the historical extraction protocol.
+            app.extraction.semantic_engine = lambda _connection, _options: None
             session = await request("POST", "/session/bootstrap", {"token": app.bootstrap})
             client.headers["X-CSRF-Token"] = session["csrfToken"]
             imported = {}

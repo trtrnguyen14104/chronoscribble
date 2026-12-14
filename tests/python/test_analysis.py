@@ -121,6 +121,12 @@ def study_report(legacy):
 
 
 class AnalysisTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        # These fixtures exercise the historical heading-based wire contract.
+        legacy = patch("apps.local.extraction.Extraction.semantic_engine", return_value=None)
+        legacy.start()
+        self.addCleanup(legacy.stop)
+
     async def test_structure_requires_explicit_permission_and_publishes_anchored_drafts(self):
         calls = []
         mode = {"available": True}
@@ -493,7 +499,9 @@ class AnalysisTests(unittest.IsolatedAsyncioTestCase):
                 store.run("INSERT INTO model_usage (provider,model,input_tokens,output_tokens,requests,unreported) "
                           "VALUES ('openai','old-model',10,4,1,0)")
                 store.run("DROP TABLE jev_usage")
-                store.run("DELETE FROM schema_migrations WHERE version=3")
+                store.run("DELETE FROM schema_migrations WHERE version>=3")
+                for name in ("semantic_sources", "semantic_relations", "semantic_topic_links"):
+                    store.run(f"DROP TABLE {name}")
             usage = {"prompt_tokens": 12, "completion_tokens": 3}
             async with provider(extract, classify=classify, usage=usage) as base, serve(root, 0) as app, ClientSession() as client:
                 auth = await authenticate(client, app)

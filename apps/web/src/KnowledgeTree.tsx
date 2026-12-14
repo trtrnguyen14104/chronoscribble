@@ -117,6 +117,10 @@ export function KnowledgeTree({
         : 'light';
   });
   const [showAll, setShowAll] = useState(false);
+  const [hops, setHops] = useState('');
+  const [ideaGroup, setIdeaGroup] = useState<string>();
+  const [groupError, setGroupError] = useState('');
+  const [groupPending, setGroupPending] = useState(false);
   const [outline, setOutline] = useState(false);
   const [activeEdge, setActiveEdge] = useState<GraphEdge>();
   const readingSource = sources.find((source) => source.id === sourceId);
@@ -147,6 +151,7 @@ export function KnowledgeTree({
     depth: showAll ? 'all' : 'limited',
   });
   if (!showAll && kind !== 'notebook' && kind !== 'unfiled') scope.set('id', selectedId);
+  if (!showAll && kind === 'concept' && hops) scope.set('hops', hops);
   const graphUrl = `${npath}/graph/projection?${scope}`;
   const graph = projection?.url === graphUrl ? projection.view : undefined;
   const showContents = detailsOpen && !noteId && readingSource?.status !== 'ready' && !activeEdge;
@@ -360,6 +365,7 @@ export function KnowledgeTree({
     setQuery('');
     setActiveEdge(undefined);
     setOutline(false);
+    setIdeaGroup(node.kind === 'ideaGroup' ? node.id : undefined);
     if (node.kind === 'notebook' && selectedId !== 'notebook') {
       location.hash = root;
       return;
@@ -371,6 +377,21 @@ export function KnowledgeTree({
       location.hash = `${root}?source=${encodeURIComponent(node.id)}`;
     }
     if (node.kind === 'unfiled') location.hash = `${root}?view=unfiled`;
+  }
+  async function reviewGroup(firstId: string, secondId: string, accepted: boolean) {
+    setGroupPending(true);
+    setGroupError('');
+    try {
+      await api(`${npath}/topics/${folderId}/semantic-group-review`, {
+        method: 'POST',
+        body: { firstId, secondId, accepted },
+      });
+      setRetry((value) => value + 1);
+    } catch (error) {
+      setGroupError((error as Error).message);
+    } finally {
+      setGroupPending(false);
+    }
   }
   function toggleOutline() {
     setOutline(!outline);
@@ -688,6 +709,20 @@ export function KnowledgeTree({
                 </button>
               </div>
               <div className="graph-actions">
+                {!showAll && kind === 'concept' && (
+                  <select
+                    aria-label={c('Số bước quan hệ', 'Relationship hops')}
+                    value={hops}
+                    onChange={(event) => setHops(event.target.value)}
+                  >
+                    <option value="">{c('Phân cấp', 'Hierarchy')}</option>
+                    {[1, 2, 3].map((value) => (
+                      <option key={value} value={value}>
+                        {lang === 'vi' ? `${value} bước` : `${value} hop${value === 1 ? '' : 's'}`}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 {!showAll && graph?.parent && (
                   <button
                     type="button"
@@ -870,6 +905,66 @@ export function KnowledgeTree({
               ))}
               {!suggested.length && <p>{c('Không tìm thấy mục phù hợp.', 'No matching items.')}</p>}
             </div>
+          )}
+          {ideaGroup && graph?.ideaGroups?.[ideaGroup] && (
+            <section
+              className="graph-results"
+              aria-label={c('Các ý cùng nhóm', 'Ideas in this group')}
+            >
+              <button type="button" onClick={() => setIdeaGroup(undefined)}>
+                {c('Đóng', 'Close')}
+              </button>
+              {graph.ideaGroups[ideaGroup].map((id) => (
+                <button key={id} type="button" onClick={() => openNode({ id, kind: 'concept' })}>
+                  {nameFor(id)}
+                </button>
+              ))}
+            </section>
+          )}
+          {!ideaGroup && folderId && !!graph?.groupReviews?.length && (
+            <details className="graph-results">
+              <summary>{c('Gom ý giữa tài liệu', 'Group ideas across documents')}</summary>
+              {graph.groupReviews.map((review) => (
+                <div key={`${review.firstId}:${review.secondId}`}>
+                  <button
+                    type="button"
+                    onClick={() => openNode({ id: review.firstId, kind: 'concept' })}
+                  >
+                    {review.firstLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openNode({ id: review.secondId, kind: 'concept' })}
+                  >
+                    {review.secondLabel}
+                  </button>
+                  {review.state === 'needs_review' && (
+                    <small>
+                      {c(
+                        'Cần duyệt lại. Bỏ nhóm cũ và duyệt đề xuất mới khi có.',
+                        'Review again. Remove the old grouping and review the new suggestion when available.',
+                      )}
+                    </small>
+                  )}
+                  <button
+                    type="button"
+                    disabled={groupPending}
+                    onClick={() =>
+                      void reviewGroup(
+                        review.firstId,
+                        review.secondId,
+                        review.state === 'suggested',
+                      )
+                    }
+                  >
+                    {review.state === 'suggested'
+                      ? c('Duyệt gom', 'Approve grouping')
+                      : c('Bỏ gom', 'Remove grouping')}
+                  </button>
+                </div>
+              ))}
+              {groupError && <p role="alert">{groupError}</p>}
+            </details>
           )}
           {graphError && (
             <div className="graph-message" role="alert">

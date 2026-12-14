@@ -18,6 +18,7 @@ Version 0.1 · Updated 11 December 2026 · Provisional. Product owner: the user.
 | D-10 | Vietnamese and English, content with provenance, stable JSON enum values | Bilingual code and descriptions from the user | Baseline, subject to review fixes |
 | D-11 | Offer a daily free OpenRouter catalog. Verify and enable document analysis in one action, with automatic analysis of new imports selected by default | Product decision, 10 December 2026 | Confirmed |
 | D-12 | Use Chronoscribble as the product name | Product decision, 11 December 2026 | Confirmed |
+| D-13 | Derive nodes from source ideas and require review for cross-document grouping in a topic | Semantic chunking alpha plan, 14 December 2026 | Confirmed |
 
 ADRs and the requirements catalog use these IDs. Supported languages are Vietnamese and English. Directory names and host locale provide no additional market or language requirements.
 

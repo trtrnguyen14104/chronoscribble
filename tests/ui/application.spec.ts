@@ -715,7 +715,7 @@ test('analysis publishes draft concepts with source evidence and tracks automati
     const resumeFirst = model.pauseExtraction();
     try {
       await panel.getByRole('button', { name: 'Phân tích', exact: true }).click();
-      await expect(panel.getByText('Đã có bản nháp từ tài liệu', { exact: true })).toBeVisible();
+      await expect(panel.getByRole('status')).toContainText('Đang viết ghi chú');
     } finally {
       resumeFirst();
     }
@@ -748,7 +748,7 @@ test('analysis publishes draft concepts with source evidence and tracks automati
         ),
       )
       .toBe(model.paragraph);
-    expect(model.requests).toEqual([sourceText]);
+    expect(model.requests).toEqual([model.paragraph]);
     const originalDocumentUrl = page.url().split('?')[0];
     const notebookUrl = page.url().split('/s/')[0];
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -759,20 +759,8 @@ test('analysis publishes draft concepts with source evidence and tracks automati
     await expect(documents.getByRole('link', { name: /Extraction fixture\.md/ })).toBeVisible();
     await expect(notes.getByRole('link', { name: /Extraction fixture\.md/ })).toHaveCount(0);
     await expect(documents.getByRole('button', { name: 'Giao thức', exact: true })).toHaveCount(0);
-    const sectionNotes = notes.getByRole('group', { name: 'Giao thức', exact: true });
-    const childNote = sectionNotes.getByRole('button', { name: 'MQTT', exact: true });
-    const parentFolder = notes.getByRole('button', { name: 'Giao thức', exact: true });
-    await expect(childNote).toBeHidden();
-    await expect(parentFolder.locator('.file-tree-closed')).toBeVisible();
-    await parentFolder.click();
-    await expect(parentFolder.locator('.file-tree-open')).toBeVisible();
-    const parentContent = sectionNotes.locator(':scope > .file-tree-children');
-    await expect(parentContent.locator(':scope > *')).toHaveClass([
-      /file-tree-excerpt/,
-      /file-tree-items/,
-    ]);
-    await expect(parentContent.locator(':scope > .file-tree-excerpt')).not.toBeEmpty();
-    await expect(childNote).toBeVisible();
+    await expect(notes.getByRole('button', { name: 'Giao thức', exact: true })).toHaveCount(0);
+    await expect(notes.getByRole('button', { name: 'MQTT', exact: true })).toBeVisible();
     await page.goto(`${app.origin}/#/settings?section=access`);
     await expect(page.locator('summary').filter({ hasText: 'Token LLM' })).toHaveText(
       'Token LLM · 45',
@@ -798,7 +786,9 @@ test('analysis publishes draft concepts with source evidence and tracks automati
     const summaryLink = page
       .getByRole('article')
       .getByRole('link', { name: /selectable-text\.pdf/ });
-    await expect(summaryLink.getByRole('status')).toHaveText('Đang phân tích · 0/1');
+    await expect(summaryLink.getByRole('status')).toHaveText(
+      /Đang (phân nhóm các ý|viết ghi chú) · 0\/1/,
+    );
     await summaryLink.click();
     const progress = panel.getByRole('progressbar', { name: 'Tiến trình phân tích' });
     await expect(progress).toBeVisible();
@@ -806,7 +796,9 @@ test('analysis publishes draft concepts with source evidence and tracks automati
     await expect(panel.getByRole('status')).toContainText('0/1 đoạn đã xử lý');
     await page.goto(`${notebookUrl}/documents`);
     const sourceRow = page.getByRole('link', { name: /selectable-text\.pdf/ });
-    await expect(sourceRow.getByRole('status')).toHaveText('Đang phân tích · 0/1');
+    await expect(sourceRow.getByRole('status')).toHaveText(
+      /Đang (phân nhóm các ý|viết ghi chú) · 0\/1/,
+    );
     resume();
     await expect(sourceRow.getByRole('status')).toHaveText('Đã phân tích');
     await sourceRow.click();
@@ -816,20 +808,19 @@ test('analysis publishes draft concepts with source evidence and tracks automati
 
     await page.goto(originalDocumentUrl);
     await expect(panel.getByRole('checkbox')).toHaveCount(0);
-    await expect(panel.getByText('Jev đang bật trong Cài đặt.', { exact: false })).toBeVisible();
+    await expect(panel.getByText('Jev đang bật.', { exact: false })).toBeVisible();
     const savedConfirm = page.waitForEvent('dialog').then((dialog) => dialog.accept());
     await panel.getByRole('button', { name: 'Phân tích lại', exact: true }).click();
     await savedConfirm;
-    const draftOutline = panel.locator('.source-draft-outline');
-    await expect(draftOutline.getByText('Dàn ý nháp', { exact: true })).toBeVisible();
-    await draftOutline.getByRole('link', { name: 'Giao thức', exact: true }).click();
+    await expect(panel.getByRole('button', { name: 'Phân tích lại', exact: true })).toBeVisible();
+    await outline.getByRole('link', { name: 'MQTT', exact: true }).click();
     await expect
       .poll(() =>
         citedReader.evaluate((textarea: HTMLTextAreaElement) =>
           textarea.value.slice(textarea.selectionStart, textarea.selectionEnd),
         ),
       )
-      .toBe('Giao thức');
+      .toBe(model.paragraph);
     expect(model.requests).toHaveLength(3);
     expect(badRoutes).toEqual([]);
   } finally {

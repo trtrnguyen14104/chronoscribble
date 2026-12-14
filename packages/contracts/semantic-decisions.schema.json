@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answers"],
+  "properties": {
+    "answers": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "choice"],
+        "properties": {
+          "id": { "type": "string", "maxLength": 80 },
+          "choice": { "type": "string", "maxLength": 40 }
+        }
+      }
+    }
+  }
+}

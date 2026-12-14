@@ -53,59 +53,74 @@ export async function configureFixtureModel(page: Page, origin: string) {
   let extractionGate: Promise<void> | undefined;
   let resumeExtraction: (() => void) | undefined;
   const provider = createServer(async (request, response) => {
-    if (request.method === 'POST' && request.url === '/v1/systemone') {
-      response.writeHead(503).end();
-      return;
-    }
-    if (request.method !== 'POST' || request.url !== '/v1/chat/completions') {
+    if (
+      request.method !== 'POST' ||
+      !['/v1/chat/completions', '/v1/systemone'].includes(request.url ?? '')
+    ) {
       response.writeHead(404).end();
       return;
     }
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk);
     const body = JSON.parse(Buffer.concat(chunks).toString());
+    if (request.url === '/v1/systemone') {
+      if (body.questions?.check) {
+        response.writeHead(503).end();
+        return;
+      }
+      const labels: Record<string, string> = {
+        content: 'content',
+        boundary: 'same_topic',
+        identity: 'different_idea',
+        relation: 'no_relation',
+      };
+      const answers = Object.fromEntries(
+        Object.entries(body.questions ?? {}).map(([id, question]) => {
+          const choice = labels[id.split(':')[0]];
+          const criteria = Object.keys((question as { criteria: object }).criteria);
+          return [
+            id,
+            {
+              choice,
+              probabilities: Object.fromEntries(
+                criteria.map((key) => [key, Number(key === choice)]),
+              ),
+            },
+          ];
+        }),
+      );
+      response
+        .writeHead(200, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ answers }));
+      return;
+    }
     const marker = body.response_format?.json_schema.schema.properties.marker?.enum[0];
     const message = body.messages[1].content;
     let content = 'Chronoscribble';
     if (marker) content = JSON.stringify({ marker });
     else if (message !== 'Say hello.') {
       const envelope = JSON.parse(message);
-      const text = envelope.chunk.text as string;
-      requests.push(text);
-      await extractionGate;
-      const nodes = fixture.concepts
-        .filter((item: { name: string }) => text.includes(item.name))
-        .map(
-          (item: { localId: string; name: string; summary: string; evidenceQuotes: string[] }) => {
-            const quotes = item.evidenceQuotes.filter((quote) => text.includes(quote));
-            return {
-              localId: item.localId,
-              name: item.name,
-              kind: 'concept',
-              definition: quotes.length ? item.summary : '',
-              md: '',
-              quotes: quotes.length ? quotes : [item.name],
-              blockId: null,
-            };
-          },
+      if (envelope.task === 'semantic_write') {
+        requests.push(
+          envelope.ideas
+            .flatMap((idea: { excerpts: { text: string }[] }) =>
+              idea.excerpts.map((item) => item.text),
+            )
+            .join('\n'),
         );
-      const ids = new Set(nodes.map((item: { localId: string }) => item.localId));
-      content = JSON.stringify({
-        lang: 'vi',
-        warnings: [],
-        nodes,
-        relations: fixture.relations
-          .filter(
-            (edge: { fromLocalId: string; toLocalId: string }) =>
-              ids.has(edge.fromLocalId) && ids.has(edge.toLocalId),
-          )
-          .map((edge: { fromLocalId: string; toLocalId: string; type: string; label: string }) => ({
-            fromLocalId: edge.fromLocalId,
-            toLocalId: edge.toLocalId,
-            type: edge.type,
-            note: edge.label,
-          })),
-      });
+        await extractionGate;
+        content = JSON.stringify({
+          notes: envelope.ideas.map((idea: { id: string; excerpts: { text: string }[] }) => {
+            const text = idea.excerpts[0].text;
+            return {
+              id: idea.id,
+              title: text.startsWith('MQTT') ? 'MQTT' : text.slice(0, 80),
+              summary: text.slice(0, 400),
+              markdown: '',
+            };
+          }),
+        });
+      }
     }
     response.writeHead(200, { 'Content-Type': 'application/json' });
     response.end(

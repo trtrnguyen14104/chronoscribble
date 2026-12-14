@@ -75,6 +75,7 @@
         "tests/ui/application.spec.ts",
         "tests/python/test_analysis.py",
         "tests/python/test_jev_benchmark.py",
+        "tests/python/test_semantic_analysis.py",
         "tests/python/test_local_backend.py",
         "docs/evidence/structure-recovery.md"
       ]
@@ -90,6 +91,7 @@
       ],
       "coverage": "partial",
       "evidence": [
+        "tests/python/test_semantic_analysis.py",
         "tests/python/test_local_backend.py",
         "tests/python/test_analysis.py",
         "tests/ui/application.spec.ts"
