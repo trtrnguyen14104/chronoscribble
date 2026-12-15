@@ -302,15 +302,9 @@ input[type='checkbox'] {
   min-height: 38px;
 }
 .brand-mark {
-  background: var(--purple);
-  width: 34px;
+  width: 36px;
   height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  color: #fff;
-  transform: rotate(-7deg);
+  flex-shrink: 0;
 }
 .brand-caption {
   display: block;
@@ -1947,8 +1941,8 @@ blockquote {
     gap: 7px;
   }
   .brand-mark {
-    width: 29px;
-    height: 31px;
+    width: 30px;
+    height: 30px;
   }
   .brand-caption {
     font-size: 10px;
@@ -2168,7 +2162,7 @@ blockquote {
     font-size: 10px;
   }
   .brand-mark {
-    width: 33px;
+    width: 36px;
     height: 36px;
   }
   .mobile-menu {

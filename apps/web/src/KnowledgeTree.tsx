@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useEffect,
   useId,
@@ -9,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Icon } from './Icon';
+import { lazyView } from './lazy-view';
 import { edgeName } from './i18n';
 import type {
   GraphEdge,
@@ -21,7 +21,7 @@ import { SourceAnalysisBadge } from './SourceAnalysis';
 import { SourceMarkdown, SourceReading } from './SourceMarkdown';
 import { Tree, type TreeViewElement } from './FileTree';
 
-const GraphCanvas = lazy(() => import('./GraphCanvas'));
+const GraphCanvas = lazyView(() => import('./GraphCanvas'));
 
 type Node = {
   key: string;

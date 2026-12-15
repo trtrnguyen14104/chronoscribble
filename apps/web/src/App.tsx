@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useEffect,
   useId,
@@ -32,6 +31,8 @@ import { hasSourceMarkdown, SourceMarkdown } from './SourceMarkdown';
 import { ConceptKnowledge } from './ConceptKnowledge';
 import { DiagramsPage } from './DiagramsPage';
 import { Icon } from './Icon';
+import { lazyView } from './lazy-view';
+import chronoscribbleLogo from './assets/chronoscribble.svg';
 import { NoteMarkdown } from './NoteMarkdown';
 import {
   sourceHref,
@@ -44,8 +45,10 @@ import {
 } from './source-context';
 
 const productName = 'Chronoscribble';
-const SettingsPage = lazy(async () => ({ default: (await import('./SettingsPage')).SettingsPage }));
-const PdfPages = lazy(() => import('./PdfPages'));
+const SettingsPage = lazyView(async () => ({
+  default: (await import('./SettingsPage')).SettingsPage,
+}));
+const PdfPages = lazyView(() => import('./PdfPages'));
 let sessionPromise: Promise<Preferences> | undefined;
 const initialize = () => (sessionPromise ??= bootstrap());
 const routeValue = () => (location.hash.startsWith('#/') ? location.hash.slice(1) : '/notebooks');
@@ -292,7 +295,8 @@ export function App() {
     return (
       <main className="session-screen">
         <div className="brand">
-          <Icon name="book-open" /> {productName}
+          <img className="brand-mark" src={chronoscribbleLogo} alt="" />
+          {productName}
         </div>
         <Icon name="shield-check" size={52} />
         <h1>{t('session')}</h1>
@@ -336,9 +340,7 @@ export function App() {
       {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}
       <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
         <a className="brand" href="#/notebooks" aria-label={productName}>
-          <span className="brand-mark">
-            <Icon name="book-open" size={21} />
-          </span>
+          <img className="brand-mark" src={chronoscribbleLogo} alt="" />
           <span>
             {productName}
             <span className="brand-caption">a space for curious minds</span>

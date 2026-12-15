@@ -1,4 +1,7 @@
-# Chronoscribble
+<div align="center">
+  <img src="apps/web/src/assets/chronoscribble.svg" alt="Chronoscribble logo" width="120" height="120" />
+  <h1>Chronoscribble</h1>
+</div>
 
 Chronoscribble is an open-source, local-first notebook for studying documents. Bring PDFs and text into one workspace, turn passages into concept notes, and follow citations back to the source.
 

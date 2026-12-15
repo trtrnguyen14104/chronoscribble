@@ -151,7 +151,8 @@ class LocalApp:
         target = (self.web_root / (request.path.lstrip("/") or "index.html")).resolve()
         require(target.is_relative_to(self.web_root) and target.is_file(), 404,
                 "NOT_FOUND", "File not found. Run npm run build to add the browser UI.")
-        return web.FileResponse(target, headers=STATIC_HEADERS)
+        headers = {**STATIC_HEADERS, "Cache-Control": "no-cache"} if target.suffix == ".html" else STATIC_HEADERS
+        return web.FileResponse(target, headers=headers)
 
     async def dispatch(self, request, path):
         mutation = request.method not in ("GET", "HEAD")

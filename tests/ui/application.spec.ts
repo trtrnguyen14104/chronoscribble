@@ -835,8 +835,65 @@ test('the production UI uses the loopback listener and keeps workspace files pri
   await page.goto(app.launchUrl);
   await expect(page.getByRole('heading', { name: 'Notebooks', exact: true })).toBeVisible();
   expect(new URL(page.url()).origin).toBe(app.origin);
+  const html = await page.request.get(app.origin);
+  expect(html.headers()['cache-control']).toBe('no-cache');
   const privatePath = join(app.root, 'workspace.sqlite').replaceAll('\\', '/');
   const denied = await page.request.get(`${app.origin}/@fs/${privatePath}`);
   expect(denied.status()).toBe(404);
   expect(await denied.text()).not.toContain('SQLite format');
+});
+
+test('a stale entry reloads once and opens Settings after a chunk is replaced', async ({
+  app,
+  page,
+}) => {
+  const oldEntry = '/assets/previous-entry.js';
+  const oldSettings = 'SettingsPage-previous.js';
+  let currentEntry = '';
+  await page.route(`${app.origin}${oldEntry}`, async (route) => {
+    const response = await route.fetch({ url: `${app.origin}${currentEntry}` });
+    const bundle = await response.text();
+    await route.fulfill({
+      response,
+      body: bundle.replaceAll(/SettingsPage-[\w-]+\.js/g, oldSettings),
+    });
+  });
+  await page.route(`${app.origin}/assets/${oldSettings}`, (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await page.route(
+    (url) => url.origin === app.origin && url.pathname === '/',
+    async (route) => {
+      const response = await route.fetch();
+      const html = await response.text();
+      const entry = html.match(/<script type="module"[^>]*src="([^"]+)"/)?.[1];
+      expect(entry).toBeTruthy();
+      currentEntry = entry!;
+      await route.fulfill({ response, body: html.replace(currentEntry, oldEntry) });
+    },
+    { times: 1 },
+  );
+  await page.goto(app.launchUrl);
+  await expect(page.getByRole('heading', { name: 'Notebooks', exact: true })).toBeVisible();
+  await expect(page.locator('script[type="module"][src]')).toHaveAttribute('src', oldEntry);
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(page.locator('script[type="module"][src]')).toHaveAttribute('src', currentEntry);
+  await expect(page).toHaveURL(/#\/settings$/);
+});
+
+test('a missing Settings chunk on the current build offers a manual reload', async ({
+  app,
+  page,
+}) => {
+  await page.goto(app.launchUrl);
+  await expect(page.getByRole('heading', { name: 'Notebooks', exact: true })).toBeVisible();
+  const settingsChunk = '**/assets/SettingsPage-*.js';
+  await page.route(settingsChunk, (route) => route.fulfill({ status: 404 }));
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings', exact: true }).click();
+  const reload = page.getByRole('button', { name: 'Reload page', exact: true });
+  await expect(reload).toBeVisible();
+  await page.unroute(settingsChunk);
+  await reload.click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 });
