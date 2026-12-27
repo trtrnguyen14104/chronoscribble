@@ -3,7 +3,7 @@ import { compatibleEndpoint } from './compatible-model.ts';
 export const classifierPresets = {
   typesafe: {
     label: 'TypeSafe',
-    models: ['jev-latest'],
+    models: ['jev-1.14.0', 'jev-1.16.0', 'jev-latest'],
     endpoint: 'https://api.typesafe.ai/v1/systemone',
   },
   vercel: {
@@ -32,7 +32,10 @@ export type ClassifierConnection = { model: string } & (
   | { preset: 'custom'; baseUrl: string; path?: string }
 );
 
-export const defaultClassifier = { preset: 'typesafe', model: 'jev-latest' } as const;
+export const defaultClassifier = {
+  preset: 'typesafe',
+  model: classifierPresets.typesafe.models[0],
+} as const;
 export const systemOnePath = '/v1/systemone';
 const accountIdPattern = /^[a-fA-F0-9]{32}$/;
 const pathPattern = /^(?:\/(?!(?:\.{1,2})(?:\/|$))[a-zA-Z0-9._~-]+)+$/;

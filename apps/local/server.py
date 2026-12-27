@@ -50,7 +50,7 @@ def secure_equals(left, right):
 
 
 class LocalApp:
-    def __init__(self, store, origin, web_root):
+    def __init__(self, store, origin, web_root, *, vault=None):
         self.store = store
         self.origin = origin
         self.host = origin.removeprefix("http://")
@@ -76,7 +76,7 @@ class LocalApp:
         self.sources = Sources(self)
         self.deletion = Deletion(self)
         self.handlers.update({"deleteNotebook": self.deletion.notebook, "deleteSource": self.deletion.source})
-        self.models = ModelSettings(self)
+        self.models = ModelSettings(self, vault=vault)
         self.extraction = Extraction(self)
         self.handlers.update(self.sources.handlers)
         self.handlers.update(self.extraction.handlers)
@@ -361,15 +361,16 @@ class LocalApp:
 
 
 @asynccontextmanager
-async def serve(root, port, web_root=ROOT / "dist" / "web"):
+async def serve(root, port, web_root=ROOT / "dist" / "web", *, vault=None):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.bind(("127.0.0.1", port))
         origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
         store = Workspace(root)
         try:
-            service = LocalApp(store, origin, web_root)
+            service = LocalApp(store, origin, web_root, vault=vault)
             service.deletion.clean_files()
             app = web.Application()
+            app.cleanup_ctx.append(service.models.transport.connection_pools)
             app.router.add_route("*", "/{path:.*}", service.handle)
             runner = web.AppRunner(app, access_log=None, handler_cancellation=True)
             await runner.setup()

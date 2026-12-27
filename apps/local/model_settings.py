@@ -1,19 +1,15 @@
 import asyncio
 import json
 import re
-import socket
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 from hashlib import sha256
 from time import monotonic, time
 from urllib.parse import quote
 
-from aiohttp import ClientError, ClientSession, ClientTimeout, TCPConnector
-from aiohttp.abc import AbstractResolver
 from yarl import URL
 
 from .contracts import AppError, DEFAULTS, Reply, compact, match_revision, new_id, require
-from .vault import seal, unseal
+from .provider_transport import ProviderTransport
+from .vault import system_vault
 
 DEFAULT = DEFAULTS["modelConnection"]
 PRESETS = DEFAULT["compatiblePresets"]
@@ -29,7 +25,7 @@ CLASSIFIERS = {
     "openrouter": "https://openrouter.ai/api/v1/systemone",
     "aimlapi": "https://api.aimlapi.com/v1/decisions",
 }
-DEFAULT_CLASSIFIER = {"preset": "typesafe", "model": "jev-latest"}
+DEFAULT_CLASSIFIER = {"preset": "typesafe", "model": "jev-1.14.0"}
 PROBE_TOKENS = 512
 
 
@@ -46,6 +42,11 @@ def endpoint(value):
             return base, loopback, url.scheme == "http" and not loopback
     except (ValueError, UnicodeError):
         return None
+
+
+def compact_writer_supported(row, base):
+    return (row["preset"] == "openrouter" and URL(base).host == "openrouter.ai"
+            and row["model"].split(":", 1)[0] == "nvidia/nemotron-3.5-super-vl")
 
 
 def checked_endpoint(value, allow_insecure):
@@ -113,21 +114,14 @@ def reported_tokens(result, provider):
     return counts
 
 
-class LocalhostResolver(AbstractResolver):
-    async def resolve(self, host, port=0, family=socket.AF_INET):
-        return [{"hostname": host, "host": "127.0.0.1", "port": port, "family": socket.AF_INET,
-                 "proto": 0, "flags": socket.AI_NUMERICHOST}]
-
-    async def close(self):
-        pass
-
-
 class ModelSettings:
-    def __init__(self, app):
+    def __init__(self, app, *, vault=None, transport=None):
         self.app = app
         self.store = app.store
         self.warmed = set()
         self.model_lists = {}
+        self.transport = ProviderTransport() if transport is None else transport
+        self.vault = system_vault() if vault is None else vault
         self.openrouter_catalog_lock = asyncio.Lock()
         self.openrouter_catalog_requested = False
         self.handlers = {
@@ -178,12 +172,15 @@ class ModelSettings:
                      "requiresApiKey": requires_key, "loopback": bool(target and target[1])}
         if self.store.meta("classifier_connection"):
             extra["classifierConnection"] = classifier
+        revision = str(row["revision"])
+        verified = (configured and self.store.meta("model_verified_revision") == revision
+                    and (not row["use_jev"] or self.store.meta("classifier_verified_revision") == revision))
         return {
             "provider": row["provider"], "model": row["model"], "configured": configured,
             "jevConfigured": bool(row["jev_key"]), "useJev": bool(row["use_jev"]),
-            "autoAnalyze": bool(row["auto_analyze"]), "revision": row["revision"], "outputTokens": self.output_tokens(),
+            "autoAnalyze": verified and bool(row["auto_analyze"]), "revision": row["revision"], "outputTokens": self.output_tokens(),
             "setupRequired": not (self.store.meta("setup_complete") or self.store.one("SELECT 1 FROM notebooks LIMIT 1")),
-            "verified": configured and self.store.meta("model_verified_revision") == str(row["revision"]), **extra,
+            "verified": verified, **extra,
         }
 
     def setup(self, mode):
@@ -199,7 +196,7 @@ class ModelSettings:
         return self.settings()
 
     def allows_automatic_import(self, row):
-        if not row["auto_analyze"]:
+        if not row["auto_analyze"] or not self.settings(row)["verified"]:
             return False
         revision = row["revision"]
         preference = self.store.meta(AUTO_IMPORT_REVISION)
@@ -258,8 +255,8 @@ class ModelSettings:
         same_classifier = (classifier["preset"] == old_classifier["preset"]
                            and selected_classifier == classifier_url(old_classifier))
         classifier_changed = not same_classifier or classifier["model"] != old_classifier["model"]
-        api_key = (seal(data["apiKey"]) if data["apiKey"] else None) if "apiKey" in data else row["api_key"] if same_endpoint else None
-        jev_key = (seal(data["jevKey"]) if data["jevKey"] else None) if "jevKey" in data else row["jev_key"] if same_classifier else None
+        api_key = (self.vault.seal(data["apiKey"]) if data["apiKey"] else None) if "apiKey" in data else row["api_key"] if same_endpoint else None
+        jev_key = (self.vault.seal(data["jevKey"]) if data["jevKey"] else None) if "jevKey" in data else row["jev_key"] if same_classifier else None
         require(not data["useJev"] or jev_key, 422, "MODEL_KEY_REQUIRED",
                 "Enter an API key for this classifier connection first.")
         require(not target or not requires_key or api_key or (same_endpoint and data.get("apiKey") == ""),
@@ -279,12 +276,14 @@ class ModelSettings:
         if (not connection_changed and output == before["outputTokens"] and timeout == row["timeout_seconds"]
                 and cold == row["cold_start_timeout_seconds"] and data["autoAnalyze"] == before["autoAnalyze"]):
             return before
-        if classifier_changed:
+        if classifier_changed or (data["useJev"] and not self.store.meta("classifier_connection")):
             self.set_meta("classifier_connection", compact(classifier))
         if output != before["outputTokens"]:
             self.set_meta("model_output_tokens", int(output))
         if not connection_changed and before["verified"]:
             self.set_meta("model_verified_revision", row["revision"] + 1)
+            if row["use_jev"]:
+                self.set_meta("classifier_verified_revision", row["revision"] + 1)
             if data["autoAnalyze"] and self.store.meta(AUTO_IMPORT_REVISION) == f"off:{row['revision']}":
                 self.set_meta(AUTO_IMPORT_REVISION, f"off:{row['revision'] + 1}")
         self.store.run(
@@ -327,64 +326,24 @@ class ModelSettings:
         )
 
     async def provider_request(self, url, headers, body=None, *, timeout=90, loopback=False):
-        try:
-            connector = TCPConnector(resolver=LocalhostResolver()) if loopback and URL(url).host == "localhost" else None
-            async with ClientSession(timeout=ClientTimeout(total=timeout), connector=connector) as client:
-                method = "POST" if body is not None else "GET"
-                async with client.request(method, url, headers=headers, json=body, allow_redirects=False) as response:
-                    status = response.status
-                    if status < 200 or status >= 300:
-                        if 300 <= status < 400:
-                            raise AppError(422, "MODEL_ENDPOINT_INVALID", "The base URL redirected. Enter the final API base URL.")
-                        if status in (401, 403):
-                            raise AppError(422, "MODEL_KEY_REJECTED", "The provider denied access. Check the API key and project permissions.")
-                        if status == 404:
-                            raise AppError(422, "MODEL_NOT_FOUND", "The provider could not find this model or grant this project access.")
-                        if status == 402:
-                            raise AppError(429, "MODEL_QUOTA", "The provider quota was reached.")
-                        if status == 429:
-                            try:
-                                data = json.loads(await response.content.read(8192))
-                            except (ValueError, RecursionError):
-                                data = None
-                            details = data.get("error") if isinstance(data, dict) else None
-                            if isinstance(details, dict) and details.get("code") in (
-                                    "insufficient_quota", "quota_exceeded", "billing_hard_limit_reached"):
-                                raise AppError(429, "MODEL_QUOTA", "The provider quota was reached.")
-                            error = AppError(429, "MODEL_RATE_LIMIT", "The provider is temporarily rate limited.")
-                            retry_after = response.headers.get("Retry-After", "")
-                            if retry_after.isascii() and retry_after.isdecimal() and len(retry_after) <= 9:
-                                error.retry_after = int(retry_after)
-                            elif retry_after:
-                                try:
-                                    retry_time = parsedate_to_datetime(retry_after)
-                                    if retry_time.tzinfo:
-                                        error.retry_after = max(0, (retry_time - datetime.now(timezone.utc)).total_seconds())
-                                except (OverflowError, TypeError, ValueError):
-                                    pass
-                            raise error
-                        if status in (503, 529):
-                            raise AppError(503, "MODEL_PROVIDER_BUSY", "The provider is temporarily overloaded or unavailable.")
-                        if status >= 500:
-                            raise AppError(502, "MODEL_UNAVAILABLE", "The provider returned a server error. Try again later.")
-                        raise AppError(422, "MODEL_REQUEST_REJECTED", "The provider rejected the request.")
-                    data = bytearray()
-                    async for part in response.content.iter_chunked(65536):
-                        require(len(data) + len(part) <= 2_000_000, 502, "MODEL_OUTPUT_INVALID",
-                                "The provider response was too large.")
-                        data.extend(part)
-                    return json.loads(data)
-        except TimeoutError:
-            raise AppError(504, "MODEL_TIMEOUT", "The connection to the provider timed out.") from None
-        except (ValueError, RecursionError):
-            raise AppError(502, "MODEL_OUTPUT_INVALID", "The provider returned invalid JSON.") from None
-        except ClientError:
-            if loopback:
-                raise AppError(502, "MODEL_LOCAL_OFFLINE", "The local server is not accepting the connection.") from None
-            raise AppError(502, "MODEL_NETWORK_ERROR", "Chronoscribble could not reach the provider.") from None
+        return await self.transport.request(url, headers, body, timeout=timeout, loopback=loopback)
+
+    async def measured_request(self, meter, provider, url, headers, body, *, timeout, loopback):
+        # The caller owns this meter for one job. Probes and concurrent jobs cannot contaminate it.
+        if meter is not None:
+            meter["requests"] += 1
+            meter["unreported"] += 1
+        result = await self.provider_request(url, headers, body, timeout=timeout, loopback=loopback)
+        if meter is not None:
+            tokens = reported_tokens(result, provider)
+            if tokens is not None:
+                meter["inputTokens"] += tokens[0]
+                meter["outputTokens"] += tokens[1]
+                meter["unreported"] -= 1
+        return result
 
     async def compatible_chat(self, row, target, key, instructions, sample, schema=None, *,
-                              max_tokens=None, timeout_limit=None):
+                              max_tokens=None, timeout_limit=None, concise=False, meter=None):
         base, loopback, _ = target
         profile = (base, row["model"])
         payload = {
@@ -396,6 +355,8 @@ class ModelSettings:
         elif (row["preset"] == "openrouter" and URL(base).host == "openrouter.ai"
               and row["model"].split(":", 1)[0] == "qwen/qwen3.5-35b-a3b"):
             payload["reasoning"] = {"effort": "none"}
+        elif concise and compact_writer_supported(row, base):
+            payload["reasoning"] = {"effort": "none"}
         if schema:
             payload["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "chronoscribble_result", "strict": True, "schema": schema,
@@ -404,7 +365,7 @@ class ModelSettings:
         if timeout_limit is not None:
             timeout = min(timeout, timeout_limit)
         url = compatible_api_base(base, row["preset"]) + "/chat/completions"
-        result = await self.provider_request(url, model_headers(PRESETS[row["preset"]], key),
+        result = await self.measured_request(meter, row["provider"], url, model_headers(PRESETS[row["preset"]], key),
                                              payload, timeout=timeout, loopback=loopback)
         self.record_usage(result, row["provider"], row["model"], base=base, preset=row["preset"])
         try:
@@ -458,13 +419,13 @@ class ModelSettings:
         require(value == {"ok": True} and value["ok"] is True, 502, "MODEL_OUTPUT_INVALID",
                 "The model did not pass the structured output test.")
 
-    async def classifier_answers(self, row, payload):
+    async def classifier_answers(self, row, payload, *, meter=None):
         config = self.classifier()
         url = classifier_url(config)
         require(url and row["jev_key"], 422, "MODEL_ENDPOINT_INVALID", "The classifier endpoint is invalid.")
         target, loopback, _ = checked_endpoint(url, False)
         body = {"model": config["model"], **({"input": payload} if config["preset"] == "cloudflare" else payload)}
-        result = await self.provider_request(target, bearer(unseal(row["jev_key"])), body,
+        result = await self.measured_request(meter, "jev", target, bearer(self.vault.unseal(row["jev_key"])), body,
                                              timeout=5, loopback=loopback)
         self.record_usage(result, "jev", config["model"], base=target, preset=config["preset"])
         answers = result.get("result", result) if isinstance(result, dict) else None
@@ -474,14 +435,14 @@ class ModelSettings:
 
     async def probe(self, request, _, __, operation, request_hash):
         row = self.config()
-        key = unseal(row["api_key"]) if row["api_key"] else None
+        key = self.vault.unseal(row["api_key"]) if row["api_key"] else None
         compatible = row["provider"] == "openai_compatible"
         auto_import = request.query.get("automaticImports")
         if auto_import is not None:
             match_revision(request.headers.get("If-Match"), row["revision"])
             require(compatible, 422, "ANALYSIS_PROFILE_UNSUPPORTED",
                     "Document analysis requires an OpenAI-compatible model.")
-            require(not row["auto_analyze"], 409, "MODEL_CONFIGURATION_CHANGED",
+            require(not self.settings(row)["autoAnalyze"], 409, "MODEL_CONFIGURATION_CHANGED",
                     "Document analysis is already enabled. Use the automatic analysis setting to make changes.")
         require(row["model"] and (key or (compatible and not PRESETS[row["preset"]]["keyRequired"])),
                 409, "MODEL_KEY_REQUIRED", "Connect a model in Settings.")
@@ -535,12 +496,21 @@ class ModelSettings:
                     "The connection settings changed. Test the saved settings again.")
             if compatible:
                 self.store.run("UPDATE model_connection SET schema_support=? WHERE id=1", response["schemaSupport"])
-            if auto_import is not None:
+            if "classifierError" in response:
+                self.store.run("DELETE FROM app_meta WHERE key='classifier_verified_revision'")
+                if row["auto_analyze"]:
+                    response["revision"] += 1
+                    self.store.run("UPDATE model_connection SET auto_analyze=0,revision=? WHERE id=1",
+                                   response["revision"])
+                    self.interrupt_analyses()
+            elif auto_import is not None:
                 response["revision"] += 1
                 self.store.run("UPDATE model_connection SET auto_analyze=1,revision=? WHERE id=1", response["revision"])
                 revision = response["revision"]
                 self.set_meta(AUTO_IMPORT_REVISION, revision if auto_import == "on" else f"off:{revision}")
             self.set_meta("model_verified_revision", response["revision"])
+            if row["use_jev"] and "classifierError" not in response:
+                self.set_meta("classifier_verified_revision", response["revision"])
             return self.app.finish(operation, request, request.rel_url.raw_path, None, request_hash, response)
 
     async def openrouter_catalog(self, *, refresh=False):
@@ -584,7 +554,7 @@ class ModelSettings:
         same_endpoint = (row["provider"] == native if native else
                          row["provider"] == "openai_compatible" and row["base_url"] == base)
         if key is None and same_endpoint and row["api_key"]:
-            key = unseal(row["api_key"])
+            key = self.vault.unseal(row["api_key"])
         models, source = list(profile["fallbackModels"]), "fallback"
         if profile["modelsPath"] and (key or not profile["keyRequired"]):
             api_base = compatible_api_base(base, preset) if preset else base
