@@ -1,8 +1,15 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { setUiLanguage } from '../fixtures/ui-language.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { join } from 'node:path';
 import { configureFixtureModel, test } from '../fixtures/python-backend.ts';
+
+// The graph starts full-width. Open the inspector before working with the file tree.
+async function openNotebookContents(page: Page) {
+  const toggle = page.getByRole('button', { name: /^(Details panel|Vùng chi tiết)$/ });
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-pressed')) === 'false') await toggle.click();
+}
 
 test('pasted rich text reads as Markdown while citations use the saved text', async ({
   app,
@@ -99,7 +106,9 @@ test('confirm document and notebook deletion from the application', async ({ app
   await dialog.getByRole('button', { name: 'Confirm deletion' }).click();
   await expect(page.getByRole('heading', { name: 'Notebook to delete' })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'A home for your curiosity.' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Your first notebook starts here.' }),
+  ).toBeVisible();
 });
 
 test('application-only journey: library → ingest → reader → notes → topics → search → vi/en → responsive', async ({
@@ -147,6 +156,7 @@ test('application-only journey: library → ingest → reader → notes → topi
     );
   await page.getByRole('button', { name: 'Nhập tài liệu', exact: true }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
+  await openNotebookContents(page);
   await page.getByRole('link', { name: /MQTT và Publish\/Subscribe/ }).click();
   const reader = page.getByRole('textbox', { name: 'MQTT và Publish/Subscribe', exact: true });
   await expect(reader).toHaveValue(/Đăng ký chủ đề/);
@@ -217,6 +227,7 @@ test('application-only journey: library → ingest → reader → notes → topi
     .getByRole('region', { name: 'Đồ thị tri thức' })
     .getByRole('button', { name: /^Giao thức nhắn tin \d+$/ })
     .click();
+  await openNotebookContents(page);
   await expect(page.getByRole('link', { name: /MQTT và Publish\/Subscribe/ })).toBeVisible();
   const search = page.getByRole('textbox', { name: 'Tìm trong sổ kiến thức…', exact: true });
   await search.fill('dang ky');
@@ -250,6 +261,7 @@ test('application-only journey: library → ingest → reader → notes → topi
     .getByRole('navigation')
     .getByRole('link', { name: 'Đồ thị tri thức', exact: true })
     .click();
+  await openNotebookContents(page);
   await expect(page.getByRole('link', { name: /pubsub.md/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/dashboard-vi-desktop.png', fullPage: true });
   await expect(page.locator('body')).not.toContainText(
@@ -281,6 +293,20 @@ test('application-only journey: library → ingest → reader → notes → topi
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
+    if (width <= 820) {
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const controls = document.querySelector('.graph-controls')!.getBoundingClientRect();
+            const nodes = Array.from(document.querySelectorAll('.graph-node'));
+            return (
+              nodes.length > 0 &&
+              nodes.every((node) => node.getBoundingClientRect().bottom < controls.top)
+            );
+          }),
+        )
+        .toBe(true);
+    }
     await page.screenshot({ path: `test-results/dashboard-en-${width}.png`, fullPage: true });
   }
   await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
@@ -566,7 +592,8 @@ test('notebook file tree opens nested content and renders note tables in the hov
   const graph = page.getByRole('region', { name: 'Knowledge graph' });
   await expect(graph.getByRole('heading', { name: 'Protocol notebook' })).toBeVisible();
   const nodes = graph.getByRole('group', { name: 'Nodes and connections' });
-  const viewport = nodes.locator('[data-graph-viewport]');
+  // The empty screen keeps its graph mounted behind the import surface.
+  const viewport = graph.locator('[data-graph-viewport]');
   await expect(viewport).toHaveAttribute('transform', /^translate\(/);
   const initialTransform = (await viewport.getAttribute('transform')) ?? '';
   const notebookId = new URL(page.url()).hash.split('/')[2];
@@ -610,6 +637,7 @@ test('notebook file tree opens nested content and renders note tables in the hov
   await expect(node).toBeVisible();
   await expect(viewport).not.toHaveAttribute('transform', initialTransform);
 
+  await openNotebookContents(page);
   const contents = page.getByRole('navigation', { name: 'Notebook contents' });
   const folder = contents.getByRole('button', { name: 'Protocols', exact: true });
   await expect(folder).toHaveAttribute('aria-expanded', 'false');
@@ -700,17 +728,27 @@ test('analysis publishes draft concepts with source evidence and tracks automati
     const automatic = page.getByRole('checkbox', { name: 'Tự động phân tích tài liệu mới' });
     await expect(automatic).toBeChecked();
     await expect(page.locator('#model-analysis-notice')).toContainText('Jev');
+    model.failNextJevProbe();
+    await page.getByRole('button', { name: 'Kiểm tra và bật phân tích', exact: true }).click();
+    await expect(page.getByText(/Jev gặp lỗi.*Phân tích đang tắt/)).toBeVisible();
+    await expect(page.getByText('Đã bật phân tích tài liệu.', { exact: true })).toHaveCount(0);
+    expect(model.requests).toEqual([]);
     await page.getByRole('button', { name: 'Kiểm tra và bật phân tích', exact: true }).click();
     await expect(page.getByText('Đã bật phân tích tài liệu.', { exact: true })).toBeVisible();
     await expect(page.locator('#model-analysis-notice')).toHaveCount(0);
     await expect(page.locator('summary').filter({ hasText: 'Token LLM' })).toHaveText(
-      'Token LLM · 30',
+      'Token LLM · 45',
     );
     await expect(page.locator('summary').filter({ hasText: 'Token Jev' })).toHaveText(
-      'Token Jev · 0',
+      'Token Jev · không có số liệu',
     );
     await page.getByRole('link', { name: 'Quay lại tài liệu', exact: true }).click();
     await expect(panel.getByRole('status')).toContainText('Sẵn sàng phân tích');
+    const breakdown = panel.locator('details').filter({ hasText: 'Token đầu vào theo bước' });
+    await breakdown.locator('summary').click();
+    await expect(breakdown).toContainText('Phân loại nội dung · Jev');
+    await expect(breakdown).toContainText('Viết ghi chú · LLM');
+    await breakdown.locator('summary').click();
     expect(model.requests).toEqual([]);
     const resumeFirst = model.pauseExtraction();
     try {
@@ -753,6 +791,7 @@ test('analysis publishes draft concepts with source evidence and tracks automati
     const notebookUrl = page.url().split('/s/')[0];
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(notebookUrl);
+    await openNotebookContents(page);
     const contents = page.getByRole('navigation', { name: 'Nội dung sổ' });
     const notes = contents.getByRole('group', { name: 'Mục đọc', exact: true });
     const documents = contents.getByRole('group', { name: 'Tài liệu chưa phân loại', exact: true });
@@ -763,7 +802,7 @@ test('analysis publishes draft concepts with source evidence and tracks automati
     await expect(notes.getByRole('button', { name: 'MQTT', exact: true })).toBeVisible();
     await page.goto(`${app.origin}/#/settings?section=access`);
     await expect(page.locator('summary').filter({ hasText: 'Token LLM' })).toHaveText(
-      'Token LLM · 45',
+      'Token LLM · 60',
     );
     await expect(automatic).toBeChecked();
     await automatic.click();
@@ -793,7 +832,7 @@ test('analysis publishes draft concepts with source evidence and tracks automati
     const progress = panel.getByRole('progressbar', { name: 'Tiến trình phân tích' });
     await expect(progress).toBeVisible();
     await expect(progress).toHaveAttribute('aria-valuenow', '0');
-    await expect(panel.getByRole('status')).toContainText('0/1 đoạn đã xử lý');
+    await expect(panel.getByRole('status')).toContainText('0/1 ghi chú đã kiểm tra');
     await page.goto(`${notebookUrl}/documents`);
     const sourceRow = page.getByRole('link', { name: /selectable-text\.pdf/ });
     await expect(sourceRow.getByRole('status')).toHaveText(

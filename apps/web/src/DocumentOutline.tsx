@@ -4,6 +4,7 @@ import {
   type OutlineSection,
 } from '../../../packages/frontend-domain/document-outline';
 import type { Chunk, Concept } from './api';
+import { conceptName } from './i18n';
 import { sourceHref } from './source-context';
 
 export function DocumentOutline({
@@ -37,7 +38,7 @@ export function DocumentOutline({
   }
   collect(sections);
 
-  const names = new Map(concepts.map(({ id, names }) => [id, names[lang] ?? names.vi ?? names.en]));
+  const names = new Map(concepts.map((item) => [item.id, conceptName(item, lang)]));
   const grouped = new Map<number | undefined, Map<string, { title: string; href: string }>>();
   const href = (chunkId: string, start: number, end: number) =>
     '#' + sourceHref(root, { sourceId, sourceRevisionId: revisionId, chunkId, start, end });

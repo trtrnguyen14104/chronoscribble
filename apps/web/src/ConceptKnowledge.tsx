@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { all, api, type Concept } from './api';
 import { sourceHref, type SourceLocation } from './source-context';
-import { statusLabel } from './i18n';
+import { conceptName, statusLabel } from './i18n';
 import { SourceMarkdown } from './SourceMarkdown';
 
 interface Evidence {
@@ -177,7 +177,7 @@ export function ConceptKnowledge({
   }, [concept.id, concept.revision]);
   const name = (id: string) => {
     const item = concepts.find((c) => c.id === id);
-    return item?.names[lang as 'vi' | 'en'] ?? item?.names.vi ?? item?.names.en ?? id;
+    return item ? conceptName(item, lang) || id : id;
   };
   const preferred =
     concept.contents.find((item) => item.id === concept.preferredContentId) ??

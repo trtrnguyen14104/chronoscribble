@@ -9,7 +9,7 @@ type Missing = {
   index: number;
   code: string;
   sections: string[];
-  unclassified?: { start: number; end: number; text: string }[];
+  unclassified?: { start: number; end: number; text: string; context?: string }[];
 };
 type OutlineEntry = {
   id: string;
@@ -33,12 +33,18 @@ type Analysis = {
   semanticEngine?: 'jev' | 'llm';
   semanticRevisionId?: string;
   semanticCandidates?: 'embedding' | 'lexical';
+  publishedNotes?: number;
+  timings?: { prepareMs: number; decideMs: number; writeMs: number };
+  usage?: { requests: number; inputTokens: number; outputTokens: number; unreported: number };
+  interruptedStage?: 'boundary' | 'content' | 'identity' | 'relation' | 'writing';
   draftOutline?: { sourceRevisionId: string; entries: OutlineEntry[]; warnings: string[] };
   estimate: {
     chunks: number;
     inputTokens: number;
     outputTokens: number;
     remote: boolean;
+    decisionEngine?: 'jev' | 'llm';
+    inputByStage?: Record<'boundary' | 'content' | 'identity' | 'relation' | 'writing', number>;
     confirmationRequired: boolean;
   };
 };
@@ -54,6 +60,11 @@ function analysisLabel(state: string, stage: string, lang: string) {
     if (stage === 'classify') return c('Đang xác định chủ đề', 'Classifying topic');
     if (stage === 'structure') return c('Đang dựng dàn ý tài liệu', 'Recovering document outline');
     if (stage === 'semantic_decisions') return c('Đang phân nhóm các ý', 'Grouping ideas');
+    if (stage === 'semantic_boundary') return c('Đang tách chủ đề', 'Finding topic boundaries');
+    if (stage === 'semantic_content') return c('Đang phân loại nội dung', 'Classifying content');
+    if (stage === 'semantic_identity') return c('Đang đối chiếu các ý', 'Matching ideas');
+    if (stage === 'semantic_relation')
+      return c('Đang xác định quan hệ', 'Identifying relationships');
     if (stage === 'semantic_writing') return c('Đang viết ghi chú', 'Writing study notes');
     if (stage === 'retry') return c('Đang thử lại đoạn hiện tại', 'Retrying current chunk');
     return c('Đang phân tích', 'Analyzing');
@@ -142,7 +153,25 @@ export function SourceAnalysis({
 
   const job = result?.job;
   const estimate = result?.estimate;
+  const usage = result?.usage;
+  const timings = result?.timings;
   const missing = result?.missing ?? [];
+  const unresolved = missing.reduce((total, item) => total + (item.unclassified?.length ?? 0), 0);
+  const [limit, setLimit] = useState(12);
+  useEffect(() => setLimit(12), [id, job?.id]);
+  const stages = {
+    boundary: c('Tách chủ đề', 'Topic boundaries'),
+    content: c('Phân loại nội dung', 'Content classification'),
+    identity: c('Gom nhóm ý', 'Grouping ideas'),
+    relation: c('Xác định quan hệ', 'Finding relationships'),
+    writing: c('Viết ghi chú', 'Writing notes'),
+  };
+  const sharedError =
+    result?.semanticEngine &&
+    missing.length &&
+    missing.every((item) => item.code === missing[0].code)
+      ? missing[0].code
+      : undefined;
   const active = job && analysisIsActive(job.state);
   const confirmEstimate = () =>
     !estimate?.confirmationRequired ||
@@ -167,6 +196,10 @@ export function SourceAnalysis({
     setBusy(true);
     setError('');
     try {
+      const outline =
+        result?.canRecoverStructure && (action === 'start' || action === 'reanalyze')
+          ? { structureOptions: { extractConcepts: true } }
+          : {};
       const endpoint =
         action === 'cancel'
           ? `/jobs/${job?.id}/cancel`
@@ -185,10 +218,11 @@ export function SourceAnalysis({
                   outputLang: preferences?.outputLang ?? 'auto',
                   allowInferred: preferences?.allowInferred ?? false,
                   confirmEstimate: true,
+                  ...outline,
                 }
               : action === 'source'
                 ? { sourceOnly: true }
-                : { confirmEstimate: true },
+                : { confirmEstimate: true, ...outline },
       });
       if (result) setResult({ ...result, job: updated });
       setReload((value) => value + 1);
@@ -214,15 +248,19 @@ export function SourceAnalysis({
     MODEL_EVIDENCE_INVALID: c('Trích dẫn không hợp lệ', 'Invalid quotation'),
     MODEL_NODE_INVALID: c('Node không hợp lệ', 'Invalid node'),
     MODEL_RELATION_INVALID: c('Cạnh không hợp lệ', 'Invalid relation'),
-    COVERAGE_INCOMPLETE: c('Còn mục chưa có trích dẫn', 'Some sections lack a cited node'),
+    COVERAGE_INCOMPLETE: result?.semanticEngine
+      ? c('Còn đoạn hoặc ghi chú cần kiểm tra', 'Some passages or notes still need review')
+      : c('Còn mục chưa có trích dẫn', 'Some sections lack a cited node'),
     NOT_PROCESSED: c('Chưa xử lý', 'Not processed'),
   };
   const title =
     !active && missing.length
-      ? c(
-          `Phân tích thiếu ${missing.length}/${estimate?.chunks} đoạn`,
-          `Incomplete analysis · ${missing.length}/${estimate?.chunks} chunks`,
-        )
+      ? result?.semanticEngine
+        ? c('Phân tích chưa hoàn tất', 'Analysis incomplete')
+        : c(
+            `Phân tích thiếu ${missing.length}/${estimate?.chunks} đoạn`,
+            `Incomplete analysis · ${missing.length}/${estimate?.chunks} chunks`,
+          )
       : job
         ? analysisLabel(job.state, job.progress.stage, lang)
         : result?.canAnalyze
@@ -246,6 +284,25 @@ export function SourceAnalysis({
         )}
         <div role="status">
           <strong>{title}</strong>
+          {!active && result?.publishedNotes !== undefined && (
+            <small>
+              {c(
+                `${result.publishedNotes} ghi chú đang có trong đồ thị`,
+                `${result.publishedNotes} notes in the graph`,
+              )}
+            </small>
+          )}
+          {!active && sharedError && (
+            <small>
+              {reasons[sharedError] ?? sharedError}
+              {result?.interruptedStage && ' · ' + stages[result.interruptedStage]}
+              {sharedError === 'MODEL_QUOTA' &&
+                c(
+                  '. Kiểm tra hạn mức trước khi thử lại.',
+                  '. Check your provider quota before retrying.',
+                )}
+            </small>
+          )}
           {job?.state === 'canceled' && missing.length > 0 && (
             <small>{analysisLabel(job.state, job.progress.stage, lang)}</small>
           )}
@@ -263,15 +320,69 @@ export function SourceAnalysis({
           )}
           {active && !!job.progress.total && (
             <small>
-              {job.progress.completed}/{job.progress.total} {c('đoạn đã xử lý', 'chunks processed')}
+              {job.progress.completed}/{job.progress.total}{' '}
+              {job.progress.stage === 'semantic_writing'
+                ? c('ghi chú đã kiểm tra', 'notes validated')
+                : [
+                      'semantic_boundary',
+                      'semantic_content',
+                      'semantic_identity',
+                      'semantic_relation',
+                    ].includes(job.progress.stage)
+                  ? c('lượt đã xử lý', 'batches processed')
+                  : c('đoạn đã xử lý', 'chunks processed')}
             </small>
           )}
-          {!!estimate?.remote && (
+          {!active && usage && timings && (
             <small>
-              {estimate.chunks} {c('đoạn', 'chunks')} · {c('Ước lượng', 'Estimated')}{' '}
-              {estimate.inputTokens.toLocaleString()} {c('token đầu vào và', 'input tokens and')}{' '}
-              {estimate.outputTokens.toLocaleString()} {c('token đầu ra', 'output tokens')}
+              {c('Lần chạy này', 'This run')} · {usage.requests} {c('lượt gọi', 'requests')} ·{' '}
+              {c('Chuẩn bị', 'Preparation')} {(timings.prepareMs / 1000).toFixed(1)}s ·{' '}
+              {c('Phân loại', 'Decisions')} {(timings.decideMs / 1000).toFixed(1)}s ·{' '}
+              {c('Viết', 'Writing')} {(timings.writeMs / 1000).toFixed(1)}s
+              {usage.requests > usage.unreported && (
+                <>
+                  {' · '}
+                  {usage.inputTokens.toLocaleString()} {c('token vào', 'input tokens')} ·{' '}
+                  {usage.outputTokens.toLocaleString()} {c('token ra', 'output tokens')}
+                </>
+              )}
+              {usage.unreported > 0 &&
+                c(
+                  ` · ${usage.unreported} lượt chưa có số liệu token`,
+                  ` · ${usage.unreported} requests without token counts`,
+                )}
             </small>
+          )}
+          {!!estimate?.remote && (!usage || estimate.confirmationRequired) && (
+            <>
+              <small>
+                {estimate.chunks} {c('đoạn', 'chunks')} · {c('Ước lượng', 'Estimated')}{' '}
+                {estimate.inputTokens.toLocaleString()} {c('token đầu vào và', 'input tokens and')}{' '}
+                {estimate.outputTokens.toLocaleString()} {c('token đầu ra', 'output tokens')}
+              </small>
+              {estimate.inputByStage && !active && (
+                <details>
+                  <summary>{c('Token đầu vào theo bước', 'Input tokens by stage')}</summary>
+                  {(Object.keys(stages) as Array<keyof typeof stages>).map((stage) => {
+                    const tokens = estimate.inputByStage?.[stage];
+                    if (!tokens) return null;
+                    const engine =
+                      stage === 'writing' || estimate.decisionEngine === 'llm' ? 'LLM' : 'Jev';
+                    return (
+                      <div key={stage}>
+                        {stages[stage]} · {engine} · {tokens.toLocaleString()}
+                      </div>
+                    );
+                  })}
+                  <small>
+                    {c(
+                      'Ước lượng từ phần đầu tài liệu cho một lần phân tích đầy đủ, chưa tính thử lại và so sánh với tài liệu khác.',
+                      'Based on the start of the document for one full pass. Retries and comparisons with other documents are excluded.',
+                    )}
+                  </small>
+                </details>
+              )}
+            </>
           )}
         </div>
         {active ? (
@@ -320,8 +431,8 @@ export function SourceAnalysis({
       {result?.canRecoverStructure && !active && (
         <p className="source-classifier-notice" id={noticeId}>
           {c(
-            'Jev đang bật. Phân tích sẽ gửi trích đoạn qua kết nối Jev để phân loại, gom ý và xác định quan hệ.',
-            'Jev is enabled. Analysis sends excerpts to your Jev connection to classify and group ideas and identify relationships.',
+            'Jev đang bật. Phân tích sẽ gửi trích đoạn cho Jev để dựng dàn ý, phân loại, gom ý và xác định quan hệ. Bước dựng dàn ý có thể phát sinh thêm yêu cầu ngoài ước tính.',
+            'Jev is enabled. Analysis sends excerpts to Jev to recover the outline, classify and group ideas and identify relationships. Outline recovery may add requests beyond the estimate.',
           )}
         </p>
       )}
@@ -336,32 +447,42 @@ export function SourceAnalysis({
           )}
         </small>
       )}
-      {!active &&
-        result?.semanticRevisionId &&
-        missing.some((item) => item.unclassified?.length) && (
-          <details>
-            <summary>{c('Chưa phân loại', 'Unclassified')}</summary>
-            <ul>
-              {missing.flatMap((item) =>
-                (item.unclassified ?? []).map((unit) => (
-                  <li key={`${item.chunkId}:${unit.start}`}>
-                    <a
-                      href={`#${sourceHref(root, {
-                        sourceId: id,
-                        sourceRevisionId: result.semanticRevisionId!,
-                        chunkId: item.chunkId,
-                        start: unit.start,
-                        end: unit.end,
-                      })}`}
-                    >
-                      {unit.text}
-                    </a>
-                  </li>
-                )),
-              )}
-            </ul>
-          </details>
-        )}
+      {!active && result?.semanticRevisionId && unresolved > 0 && (
+        <details className="unresolved-passages">
+          <summary>
+            {c('Chưa phân loại', 'Unclassified')} ({unresolved})
+          </summary>
+          <ul>
+            {missing
+              .flatMap((item) => (item.unclassified ?? []).map((unit) => ({ unit, item })))
+              .slice(0, limit)
+              .map(({ item, unit }) => (
+                <li key={`${item.chunkId}:${unit.start}`}>
+                  <small>
+                    {c('Đoạn', 'Chunk')} {item.index + 1}
+                    {unit.context && ' · ' + unit.context}
+                  </small>
+                  <a
+                    href={`#${sourceHref(root, {
+                      sourceId: id,
+                      sourceRevisionId: result.semanticRevisionId!,
+                      chunkId: item.chunkId,
+                      start: unit.start,
+                      end: unit.end,
+                    })}`}
+                  >
+                    {unit.text}
+                  </a>
+                </li>
+              ))}
+          </ul>
+          {unresolved > limit && (
+            <button className="secondary" onClick={() => setLimit(limit + 12)}>
+              {c('Xem thêm', 'Show more')} ({unresolved - limit})
+            </button>
+          )}
+        </details>
+      )}
       {(error || job?.error) && <p role="alert">{error || job?.error?.message}</p>}
       {!!result?.ambiguousRelations && (
         <p role="status">
@@ -371,7 +492,7 @@ export function SourceAnalysis({
           )}
         </p>
       )}
-      {!active && missing.length > 0 && (
+      {!active && !sharedError && missing.length > 0 && (
         <ul>
           {missing.map((item) => (
             <li key={item.chunkId}>

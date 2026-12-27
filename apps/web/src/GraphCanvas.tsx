@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -9,14 +10,15 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  forceCollide,
-  forceLink,
-  forceManyBody,
-  forceSimulation,
-  forceX,
-  forceY,
-  type SimulationNodeDatum,
-} from 'd3-force';
+  bounds,
+  canvasProjection,
+  connectionPath,
+  edgeOffsets,
+  type Position,
+} from './graph-layout';
+import { NodeIcon, IconPicker } from './NodeIcon';
+import { colors, topicColorIndex } from './Library';
+import logo from './assets/chronoscribble.svg';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
 import { Icon } from './Icon';
@@ -29,55 +31,21 @@ import type {
   KnowledgeGraphView,
 } from '../../../packages/contracts/knowledge-graph.ts';
 
-const width = 1000,
-  height = 640;
-const colors = [
-  '#677fcc',
-  '#479583',
-  '#ad7750',
-  '#9762bb',
-  '#bc616b',
-  '#6c914b',
-  '#7562c7',
-  '#b35c91',
-];
-type Position = SimulationNodeDatum & {
-  id: string;
-  x: number;
-  y: number;
-  radius: number;
-  halfWidth: number;
-  top: number;
-  tx: number;
-  ty: number;
-};
-const stableNumber = (value: string) =>
-  Array.from(value).reduce(
-    (hash, character) => (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0,
-    17,
-  );
-const color = (cluster: string) =>
-  cluster === 'notebook' ? 'var(--graph-accent)' : colors[stableNumber(cluster) % colors.length];
-const radius = (node: GraphNode, showAll: boolean) =>
-  node.kind === 'notebook'
-    ? 39
-    : node.kind === 'concept'
-      ? showAll
-        ? node.count
-          ? 15
-          : 9
-        : ([30, 22, 16][node.depth ?? 1] ?? 12)
-      : Math.min(31, 21 + Math.sqrt(node.count));
+const width = 1100,
+  height = 560;
 const center = { x: width / 2, y: height / 2 };
-const shorten = (label: string, limit: number) =>
-  Array.from(label).length > limit
-    ? Array.from(label)
-        .slice(0, limit - 1)
-        .join('') + '…'
-    : label;
+
+function graphLabel(label: string) {
+  if (label.length <= 12) return [label];
+  const mid = Math.floor(label.length / 2);
+  const breaks = Array.from(label.matchAll(/[ /-]/g), (m) => m.index! + 1);
+  const at = breaks.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+  const split = at && Math.abs(at - mid) < 4 ? at : mid;
+  return [label.slice(0, split).trim(), label.slice(split).trim()];
+}
 
 export default function GraphCanvas({
-  view,
+  view: source,
   showAll,
   selectedId,
   lang,
@@ -85,6 +53,10 @@ export default function GraphCanvas({
   onNode,
   onEdge,
   toolbar,
+  onParent,
+  onExitSection,
+  onOpen,
+  bookId,
   details,
   legend,
   children,
@@ -97,6 +69,10 @@ export default function GraphCanvas({
   onNode: (node: GraphNode) => void;
   onEdge: (edge: GraphEdge) => void;
   toolbar: ReactNode;
+  onParent: () => void;
+  onExitSection: () => void;
+  onOpen: () => void;
+  bookId: string;
   details: ReactNode;
   legend: ReactNode;
   children: ReactNode;
@@ -118,10 +94,52 @@ export default function GraphCanvas({
   const [edgeFocus, setEdgeFocus] = useState<string>();
   const hideTimer = useRef<number | undefined>(undefined);
   const [preview, setPreview] = useState<string>();
-  const [scale, setScale] = useState(1);
+  const [percent, setPercent] = useState(100);
+  const [picker, setPicker] = useState<GraphNode>();
   const zoomLevel = useRef(1);
   const fittedZoom = useRef(1);
-  const [compactViewport, setCompactViewport] = useState(false);
+  const [frame, setFrame] = useState({ width, height });
+  const compactViewport = frame.width <= 580;
+  const [anchors, setAnchors] = useState<Record<string, string>>({});
+  const [collapsedScope, setCollapsedScope] = useState<string>();
+  const scope = JSON.stringify([
+    bookId,
+    source?.focusId,
+    source?.sectionLabel,
+    source?.sectionLabel && source.nodes[1]?.id,
+    showAll,
+  ]);
+  const collapsed = collapsedScope === scope;
+  const projection = useMemo(() => {
+    if (!source) return;
+    const canvas = document.createElement('canvas').getContext('2d');
+    return canvasProjection(
+      source,
+      frame.width,
+      frame.height,
+      (label, size) => {
+        if (!canvas) return label.length * size;
+        canvas.font = '600 ' + size + 'px "Be Vietnam Pro", sans-serif';
+        return Math.ceil(canvas.measureText(label).width);
+      },
+      anchors[scope],
+      collapsed,
+    );
+  }, [source, frame, anchors, scope, collapsed]);
+  const view = projection?.view;
+  const layout = projection?.layout ?? new Map<string, Position>();
+  const paged = !!projection && projection.pages > 1;
+  const pruned = source && view && source.nodes.length > view.nodes.length && !paged;
+  const hasDepth = source?.nodes.some((node) => (node.depth ?? 0) > 1);
+  const parent = layout.get('parent');
+  const focusBox = layout.get(view?.focusId ?? '');
+  const current = view?.nodes.find((node) => node.id === view.focusId);
+  const iconItem = (node: GraphNode) =>
+    node.kind === 'notebook'
+      ? { ...node, id: bookId }
+      : node.kind === 'unfiled'
+        ? { ...node, id: bookId + '.unfiled' }
+        : node;
   const byId = useMemo(() => new Map(view?.nodes.map((node) => [node.id, node])), [view]);
   const activeNodeId = byId.has(selectedId)
     ? selectedId
@@ -139,6 +157,7 @@ export default function GraphCanvas({
       ),
     [beamNode, view],
   );
+  const offsets = useMemo(() => edgeOffsets(view?.edges ?? []), [view]);
   const selectableEdges = useMemo(
     () => view?.edges.filter((edge) => edge.kind !== 'hierarchy') ?? [],
     [view],
@@ -156,6 +175,25 @@ export default function GraphCanvas({
     return visible;
   }, [hovered, view]);
 
+  const finishZoom = useEffectEvent((event: Event | null) => {
+    const element = svg.current;
+    if (!element) return;
+    const scale =
+      zoomLevel.current * Math.min(element.clientWidth / width, element.clientHeight / height);
+    setPercent(Math.round(scale * 100));
+    if (!interaction.current || (event && event.type !== 'wheel' && event.type !== 'touchend'))
+      return;
+    const relative = zoomLevel.current / fittedZoom.current;
+    if (relative < 0.72) {
+      if (view?.sectionLabel) onExitSection();
+      else if (hasDepth && !pruned && !paged) setCollapsedScope(scope);
+    } else if (relative > 1.4) {
+      const target = hovered && byId.get(hovered);
+      if (target && target.kind === 'section') onNode(target);
+      else if (collapsed) setCollapsedScope(undefined);
+    }
+  });
+
   useLayoutEffect(() => {
     if (!svg.current || !viewport.current) return;
     const element = svg.current,
@@ -166,11 +204,14 @@ export default function GraphCanvas({
         [0, 0],
         [width, height],
       ])
-      .scaleExtent([0.1, 4])
+      .scaleExtent([0.025, 12])
       .clickDistance(7)
       .filter(
         (event) =>
-          event.type !== 'dblclick' && (!event.ctrlKey || event.type === 'wheel') && !event.button,
+          !event.target.closest('foreignObject') &&
+          event.type !== 'dblclick' &&
+          (!event.ctrlKey || event.type === 'wheel') &&
+          !event.button,
       )
       .on('start', (event) => {
         if (event.sourceEvent) interaction.current = true;
@@ -180,11 +221,14 @@ export default function GraphCanvas({
         zoomLevel.current = event.transform.k;
         positionPreview();
       })
-      .on('end', () => setScale(zoomLevel.current));
+      .on('end', (event) => finishZoom(event.sourceEvent));
     browser.call(behavior).on('dblclick.zoom', null);
     zoomBehavior.current = behavior;
     const resized = () => {
-      setCompactViewport(element.clientWidth <= 520);
+      const w = element.clientWidth;
+      const h = element.clientHeight + (element.dataset.paged === 'true' ? 46 : 0);
+      if (w && h)
+        setFrame((old) => (old.width === w && old.height === h ? old : { width: w, height: h }));
       if (!interaction.current) fit();
       positionPreview();
     };
@@ -260,21 +304,14 @@ export default function GraphCanvas({
     const displayScale = Math.min(clientWidth / width, clientHeight / height);
     if (!displayScale) return;
     interaction.current = false;
-    const visible = [...positions.current.values()];
-    const x0 = Math.min(...visible.map((p) => p.x - p.halfWidth));
-    const x1 = Math.max(...visible.map((p) => p.x + p.halfWidth));
-    const y0 = Math.min(...visible.map((p) => p.y - p.top));
-    const y1 = Math.max(...visible.map((p) => p.y + p.radius + 28));
-    const smallViewport = clientWidth <= 520;
+    const { left: x0, right: x1, top: y0, bottom: y1 } = bounds(positions.current);
     const ratio = Math.max(
-      0.1,
-      Math.min(
-        smallViewport ? (visible.length > 1 ? 3.2 : 1.65) : visible.length > 1 ? 1.25 : 1,
-        (clientWidth / displayScale - (smallViewport ? 54 : 128)) / (x1 - x0),
-        (clientHeight / displayScale - 104) / (y1 - y0),
-      ),
+      12 / 14 / displayScale,
+      Math.min(1.05, (clientWidth - 40) / (x1 - x0), (clientHeight - 30) / (y1 - y0)) /
+        displayScale,
     );
     fittedZoom.current = ratio;
+    zoomBehavior.current.scaleExtent([0.45 / displayScale, 4 / displayScale]);
     select(svg.current).call(
       zoomBehavior.current.transform,
       zoomIdentity
@@ -285,146 +322,44 @@ export default function GraphCanvas({
 
   useLayoutEffect(() => {
     if (!view || !svg.current) return;
-    const previous = positions.current;
-    const scope = `${view.focusId}/${showAll}/${compactViewport}`;
-    const freshScope = previousScope.current !== scope;
-    previousScope.current = scope;
-    const clusterIds = [
-      ...new Set(
-        view.nodes.filter((node) => node.clusterId !== 'notebook').map((node) => node.clusterId),
-      ),
-    ];
-    const anchors = new Map(
-      clusterIds.map((id, index) => {
-        const angle = -Math.PI / 2 + (2 * Math.PI * index) / clusterIds.length;
-        return [id, { x: center.x + Math.cos(angle) * 259, y: center.y + Math.sin(angle) * 182 }];
-      }),
-    );
-    const measure = document.createElement('canvas').getContext('2d');
-    if (measure) measure.font = '700 18px "Be Vietnam Pro", sans-serif';
-    const layout = view.nodes.map((node, index): Position => {
-      const old = previous.get(node.id);
-      const group =
-        view.focusId === 'notebook'
-          ? anchors.get(node.clusterId)
-          : node.clusterId === byId.get(view.focusId)?.clusterId
-            ? center
-            : anchors.get(node.clusterId);
-      const base = group ?? center;
-      const seed = stableNumber(node.id);
-      const angle = (seed % 6283) / 1000;
-      const spread =
-        node.kind === 'concept' || node.parentId !== 'notebook'
-          ? 28 + (seed % 110) + (node.depth ?? 0) * 70
-          : 4;
-      const location =
-        node.id === view.focusId
-          ? center
-          : {
-              x: base.x + Math.cos(angle) * spread,
-              y: base.y + Math.sin(angle) * spread,
-            };
-      const keep = old && !freshScope;
-      const x = keep ? old.x : location.x,
-        y = keep ? old.y : location.y;
-      const nodeRadius = radius(node, showAll);
-      if (measure)
-        measure.font = `700 ${!showAll && (node.depth ?? 0) <= 1 ? 22 : 18}px "Be Vietnam Pro", sans-serif`;
-      const label = shorten(node.label, compactViewport ? 24 : 36);
-      const labelWidth = measure?.measureText(label).width ?? Array.from(label).length * 13;
-      return {
-        id: node.id,
-        x,
-        y,
-        tx: keep ? old.x : location.x,
-        ty: keep ? old.y : location.y,
-        radius: nodeRadius,
-        halfWidth: Math.max(nodeRadius, labelWidth / 2),
-        top: nodeRadius + 40,
-        ...(node.id === view.focusId ? { fx: x, fy: y } : {}),
-        index,
-      };
-    });
-    positions.current = new Map(layout.map((item) => [item.id, item]));
-    const links = view.edges
-      .filter((edge) => edge.kind === 'hierarchy' || edge.kind === 'relation')
-      .map((edge) => ({
-        source: edge.from,
-        target: edge.to,
-        hierarchy: edge.kind === 'hierarchy',
-      }));
-    const simulation = forceSimulation(layout)
-      .stop()
-      .force(
-        'charge',
-        forceManyBody<Position>()
-          .strength((p) => (p.radius > 15 ? -235 : -90))
-          .distanceMax(390),
-      )
-      .force(
-        'collision',
-        forceCollide<Position>((p) => p.radius + (p.radius > 15 ? 20 : 8)).iterations(2),
-      )
-      .force(
-        'links',
-        forceLink<Position, (typeof links)[number]>(links)
-          .id((p) => p.id)
-          .distance((link) => (link.hierarchy ? (view.focusId === 'notebook' ? 215 : 125) : 88))
-          .strength((link) => (link.hierarchy ? 0.16 : 0.07)),
-      )
-      .force('x', forceX<Position>((p) => p.tx).strength(0.19))
-      .force('y', forceY<Position>((p) => p.ty).strength(0.24))
-      .alphaDecay(0.065);
-    function draw() {
-      for (const p of layout)
-        nodeElements.current.get(p.id)?.setAttribute('transform', `translate(${p.x} ${p.y})`);
-      for (const edge of view!.edges) {
-        const from = positions.current.get(edge.from),
-          to = positions.current.get(edge.to);
-        const target = edgeElements.current.get(edge.id);
-        if (!from || !to || !target) continue;
-        const dx = to.x - from.x,
-          dy = to.y - from.y,
-          length = Math.hypot(dx, dy) || 1;
-        const bend = (stableNumber(edge.id) % 2 ? 1 : -1) * Math.min(33, length / 5);
-        const path = `M${from.x + (dx / length) * from.radius},${from.y + (dy / length) * from.radius} Q${(from.x + to.x) / 2 - (dy / length) * bend},${(from.y + to.y) / 2 + (dx / length) * bend} ${to.x - (dx / length) * (to.radius + (edge.directed ? 3 : 0))},${to.y - (dy / length) * (to.radius + (edge.directed ? 3 : 0))}`;
-        target.querySelector('path')?.setAttribute('d', path);
-      }
-    }
-    simulation.tick(view.nodes.length > 80 ? 52 : 100);
-    const gap = 12;
-    const placed: Position[] = [];
-    for (const position of layout) {
-      if (compactViewport && (freshScope || !previous.has(position.id)))
-        position.x = center.x + (position.x - center.x) * 0.62;
-      const candidates = placed.filter(
-        (other) => Math.abs(position.x - other.x) < position.halfWidth + other.halfWidth + gap,
-      );
-      for (const other of candidates.sort((a, b) => a.y - b.y)) {
-        if (position.y + position.radius + gap <= other.y - other.top) break;
-        if (position.y - position.top < other.y + other.radius + gap)
-          position.y = other.y + other.radius + position.top + gap;
-      }
-      placed.push(position);
-    }
-    draw();
-    if (freshScope || !interaction.current) fit();
+    const signature = [scope, projection.page, frame.width, frame.height, collapsed].join('/');
+    const fresh = previousScope.current !== signature;
+    previousScope.current = signature;
+    positions.current = layout;
+    if (fresh || !interaction.current) fit();
     if (restoreFocus.current && byId.has(restoreFocus.current)) {
       nodeElements.current.get(restoreFocus.current)?.focus();
       restoreFocus.current = undefined;
       setHovered(undefined);
     }
     positionPreview();
-    return () => {
-      simulation.stop();
-    };
-  }, [view, byId, showAll, compactViewport]);
+  }, [view, layout, scope, projection, frame, collapsed, byId]);
 
+  useEffect(() => {
+    const keys = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        document.querySelector('dialog[open]') ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest('input,textarea,select,[contenteditable]'))
+      )
+        return;
+      if (event.key.toLowerCase() === 'f') {
+        setCollapsedScope(undefined);
+        fit();
+      }
+    };
+    window.addEventListener('keydown', keys);
+    return () => window.removeEventListener('keydown', keys);
+  }, []);
   function moveFocus(event: KeyboardEvent<SVGGElement>, node: GraphNode) {
     if (!view) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      if (!showAll && view.focusId !== node.id) restoreFocus.current = node.id;
+      if (view.focusId !== node.id) restoreFocus.current = node.id;
       onNode(node);
       setHovered(undefined);
       return;
@@ -451,6 +386,12 @@ export default function GraphCanvas({
       select(svg.current).call(zoomBehavior.current.scaleBy, factor);
     }
   }
+  function changePage(index: number) {
+    const id = projection?.starts[index];
+    if (!id) return;
+    setHovered(undefined);
+    setAnchors((previous) => ({ ...previous, [scope]: id }));
+  }
   const previewNode = preview ? byId.get(preview) : undefined;
   const previewText = previewNode && summary(previewNode);
   const focusId = byId.has(focus ?? '') ? focus : (activeNodeId ?? view?.nodes[0]?.id);
@@ -466,6 +407,7 @@ export default function GraphCanvas({
         <div className="graph-field">
           <svg
             ref={svg}
+            data-paged={paged}
             viewBox={`0 0 ${width} ${height}`}
             role="group"
             aria-label={c('Các nút và liên kết', 'Nodes and connections')}
@@ -482,13 +424,52 @@ export default function GraphCanvas({
               >
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
               </marker>
-              <radialGradient id={`${uid}-halo`}>
-                <stop offset="22%" stopColor="currentColor" stopOpacity=".26" />
-                <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
-              </radialGradient>
             </defs>
             <g ref={viewport} data-graph-viewport>
+              {parent && focusBox && view?.parent && (
+                <>
+                  <path d={connectionPath(focusBox, parent, false)} className="parent-connector" />
+                  <g
+                    className="parent-node"
+                    transform={'translate(' + parent.x + ',0)'}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={c('Lên nhánh cha', 'Go to parent branch')}
+                    onClick={onParent}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onParent();
+                      }
+                    }}
+                  >
+                    <rect
+                      x={-parent.w / 2}
+                      y="-23"
+                      width={parent.w}
+                      height="46"
+                      rx="23"
+                      fill={parent.fill}
+                      stroke="#161616"
+                    />
+                    {view.parent.kind === 'notebook' ? (
+                      <Icon name="book-open" size={18} x={-parent.w / 2 + 14} y={-9} />
+                    ) : (
+                      <NodeIcon item={view.parent} size={18} x={-parent.w / 2 + 14} y={-9} />
+                    )}
+                    <text x="11" y="5">
+                      {parent.label}
+                    </text>
+                    <text className="parent-caption" y="51">
+                      {c('Nút cha', 'Parent')}
+                    </text>
+                  </g>
+                </>
+              )}
               {view?.edges.map((edge) => {
+                const from = layout.get(edge.from),
+                  to = layout.get(edge.to);
+                if (!from || !to) return null;
                 const interactive = edge.kind !== 'hierarchy';
                 const active = hovered === edge.from || hovered === edge.to;
                 const pathId = `${uid}-${edge.id}`;
@@ -510,10 +491,7 @@ export default function GraphCanvas({
                     }
                     data-muted={showAll && !!hovered && !active}
                     style={{
-                      color:
-                        edge.kind === 'hierarchy'
-                          ? color(byId.get(edge.to)?.clusterId ?? '')
-                          : undefined,
+                      color: edge.kind === 'hierarchy' ? 'var(--graph-hierarchy)' : undefined,
                     }}
                     role={interactive ? 'button' : undefined}
                     aria-label={interactive ? edgeName(edge, lang) : undefined}
@@ -551,7 +529,17 @@ export default function GraphCanvas({
                     }
                   >
                     <defs>
-                      <path id={pathId} pathLength={100} />
+                      <path
+                        id={pathId}
+                        pathLength={100}
+                        d={connectionPath(
+                          from,
+                          to,
+                          compactViewport,
+                          edge.directed,
+                          offsets.get(edge.id),
+                        )}
+                      />
                     </defs>
                     <use
                       href={path}
@@ -564,27 +552,32 @@ export default function GraphCanvas({
                 );
               })}
               {view?.nodes.map((node) => {
-                const r = radius(node, showAll);
+                const box = layout.get(node.id)!;
+                const { w, h, level, label } = box;
+                const choice = node.kind === 'topic' ? topicColorIndex(node.id) : -1;
+                const fill = colors[choice] ?? box.fill;
+                const main = node.id === view.focusId;
+                const featured = level === 1;
                 const isFocus = activeNodeId === node.id;
-                const hot = hovered === node.id;
-                const showLabel =
-                  ((!showAll || node.kind !== 'concept') && view.nodes.length <= 24) ||
-                  isFocus ||
-                  hot ||
-                  scale / fittedZoom.current >= 1.45;
-                const label = showLabel
-                  ? shorten(node.label, compactViewport ? 24 : 36)
-                  : node.label;
                 const showCount = node.kind !== 'concept' && node.count > 0;
-                const square = node.kind === 'notebook' || node.kind === 'source';
-                const icon =
-                  node.kind === 'notebook'
-                    ? 'book-open'
-                    : node.kind === 'source'
-                      ? 'documents'
-                      : node.kind === 'concept'
-                        ? undefined
-                        : 'folder';
+                const lines = graphLabel(label);
+                const size = Math.max(
+                  14,
+                  Math.min(
+                    compactViewport ? 19 : 28,
+                    (compactViewport ? 139 : 195) /
+                      Math.max(...lines.map((l) => Array.from(l).length)),
+                  ),
+                );
+                const kind =
+                  node.kind === 'topic'
+                    ? c('Chủ đề', 'Topic')
+                    : node.kind === 'concept'
+                      ? c('Khái niệm', 'Concept')
+                      : node.kind === 'source'
+                        ? c('Tài liệu', 'Document')
+                        : '';
+                const leaf = showAll && level >= 3 && !node.count;
                 return (
                   <g
                     key={node.id}
@@ -597,8 +590,10 @@ export default function GraphCanvas({
                     data-kind={node.kind}
                     data-current={isFocus}
                     data-distance={showAll ? undefined : node.depth}
+                    transform={'translate(' + box.x + ',' + box.y + ')'}
+                    data-level={level}
+                    data-main={main}
                     data-muted={showAll && !!neighbors && !neighbors.has(node.id)}
-                    style={{ color: color(node.clusterId) }}
                     role="button"
                     tabIndex={focusId === node.id ? 0 : -1}
                     aria-label={showCount ? `${node.label} ${node.count}` : node.label}
@@ -620,53 +615,215 @@ export default function GraphCanvas({
                     }}
                     onKeyDown={(event) => moveFocus(event, node)}
                   >
-                    {(node.kind !== 'concept' || (!showAll && (node.depth ?? 0) < 2)) && (
-                      <circle r={r + 23} className="graph-node-halo" fill={`url(#${uid}-halo)`} />
-                    )}
-                    <circle
-                      r={Math.max(compactViewport ? 36 : 23, r + 4)}
+                    <rect
                       className="graph-node-hit"
+                      x={-w / 2 - 4}
+                      y={-h / 2 - 4}
+                      width={w + 8}
+                      height={h + 8}
                     />
-                    {square ? (
-                      <rect
-                        className="graph-node-dot"
-                        x={-r}
-                        y={-r}
-                        width={r * 2}
-                        height={r * 2}
-                        rx={r * 0.42}
-                      />
+                    {main ? (
+                      <>
+                        <circle className="graph-node-dot" r={w / 2} fill={fill} />
+                        <NodeIcon
+                          item={iconItem(node)}
+                          size={30}
+                          x={-15}
+                          y={-h * 0.36}
+                          fallback={
+                            node.kind === 'notebook' ? (
+                              <image x={-20} y={-h * 0.37} width="40" height="40" href={logo} />
+                            ) : undefined
+                          }
+                        />
+                        <text className="hub-label" style={{ fontSize: size }}>
+                          {lines.map((line, i) => (
+                            <tspan
+                              key={i}
+                              x="0"
+                              y={size * (i - (lines.length - 1) / 2) + size * 0.43}
+                            >
+                              {line}
+                            </tspan>
+                          ))}
+                        </text>
+                        {node.kind === 'notebook' ? (
+                          <path
+                            d={'M-42 ' + h * 0.28 + 'q42 -9 84 -4m-68 6q24 -4 51 -2'}
+                            stroke="#161616"
+                            strokeWidth="2.6"
+                            fill="none"
+                            strokeLinecap="round"
+                          />
+                        ) : (
+                          <text y={h * 0.31}>{kind}</text>
+                        )}
+                        <path
+                          d="M0 0l6 -16M8 5l16 -14M12 13l17 -3"
+                          transform={'translate(' + w * 0.39 + ',' + -h * 0.34 + ')'}
+                          fill="none"
+                          stroke="#ff9800"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                        />
+                        <Icon
+                          name="sparkle"
+                          x={-w * 0.66}
+                          y={h * 0.28}
+                          size={20}
+                          className="hub-spark"
+                        />
+                      </>
+                    ) : leaf ? (
+                      <>
+                        <circle
+                          className="graph-node-dot"
+                          cx={box.side > 0 ? -w / 2 + 9 : w / 2 - 9}
+                          r={8}
+                          fill={fill}
+                        />
+                        <text y="5" x={box.side * 10}>
+                          {label}
+                        </text>
+                      </>
                     ) : (
-                      <circle r={r} className="graph-node-dot" />
-                    )}
-                    {icon && (node.kind === 'notebook' || !showCount) && (
-                      <Icon
-                        name={icon}
-                        className="graph-node-symbol"
-                        x={-r * 0.46}
-                        y={-r * 0.46}
-                        size={r * 0.92}
-                      />
-                    )}
-                    {(showLabel || (showCount && node.kind !== 'notebook')) && (
-                      <text textAnchor="middle">
-                        {showLabel && (
-                          <tspan x="0" y={-r - 13} className="graph-node-label">
-                            {label}
-                          </tspan>
+                      <>
+                        <rect
+                          className="graph-node-dot"
+                          x={-w / 2}
+                          y={-h / 2}
+                          width={w}
+                          height={h}
+                          rx={featured ? 16 : h / 2}
+                          fill={featured ? fill : '#fffef8'}
+                        />
+                        {featured && node.kind === 'section' ? (
+                          <Icon name="layers" x={-w / 2 + 14} y={-10} size={20} />
+                        ) : (
+                          featured && (
+                            <NodeIcon item={iconItem(node)} x={-w / 2 + 15} y={-10} size={20} />
+                          )
                         )}
-                        {showCount && node.kind !== 'notebook' && (
-                          <tspan x="0" y="4" className="graph-node-count">
-                            {showLabel ? ` ${node.count}` : node.count}
-                          </tspan>
+                        <text>
+                          {(box.lines ?? [label]).map((line, i, parts) => (
+                            <tspan
+                              key={i}
+                              x={node.kind === 'section' ? 0 : featured ? 13 : 0}
+                              y={(featured ? 6 : 5) + (i - (parts.length - 1) / 2) * 20}
+                            >
+                              {line}
+                            </tspan>
+                          ))}
+                        </text>
+                        {node.kind === 'section' && (
+                          <>
+                            <rect
+                              x={w / 2 - 41}
+                              y={-14}
+                              width={34}
+                              height={28}
+                              rx={12}
+                              fill="#ffffffaa"
+                            />
+                            <text className="section-count" x={w / 2 - 24} y={5}>
+                              {node.count}
+                            </text>
+                          </>
                         )}
-                      </text>
+                      </>
                     )}
                   </g>
                 );
               })}
+              {current && focusBox && !compactViewport && (
+                <foreignObject x="-99" y={focusBox.h / 2 + 18} width="198" height="56">
+                  <div className="node-tools">
+                    <button onClick={onOpen}>
+                      <Icon name="arrow-up-right" size={16} />
+                      {c('Mở', 'Open')}
+                    </button>
+                    <button
+                      title={c('Đổi biểu tượng', 'Change icon')}
+                      aria-label={c('Đổi biểu tượng', 'Change icon')}
+                      onClick={() => setPicker(current)}
+                    >
+                      <Icon name="shapes" size={19} />
+                    </button>
+                    <button
+                      aria-label={c('Phóng to nút', 'Zoom to node')}
+                      title={c('Phóng to nút', 'Zoom to node')}
+                      onClick={() => {
+                        if (svg.current && zoomBehavior.current) {
+                          interaction.current = true;
+                          select(svg.current).call(
+                            zoomBehavior.current.transform,
+                            zoomIdentity
+                              .translate(center.x, center.y - 12)
+                              .scale(Math.min(4, fittedZoom.current * 1.5)),
+                          );
+                        }
+                      }}
+                    >
+                      <Icon name="magnifying-glass-plus" size={18} />
+                    </button>
+                  </div>
+                </foreignObject>
+              )}
             </g>
           </svg>
+          {paged && projection && (
+            <nav className="graph-pages capsule" aria-label={c('Trang đồ thị', 'Graph pages')}>
+              <button
+                type="button"
+                disabled={projection.page === 0}
+                aria-label={c('Trang trước', 'Previous page')}
+                onClick={() => changePage(projection.page - 1)}
+              >
+                <Icon name="caret-left" size={16} />
+              </button>
+              <span aria-live="polite">{projection.range}</span>
+              <button
+                type="button"
+                disabled={projection.page + 1 === projection.pages}
+                aria-label={c('Trang sau', 'Next page')}
+                onClick={() => changePage(projection.page + 1)}
+              >
+                <Icon name="caret-right" size={16} />
+              </button>
+            </nav>
+          )}
+          {pruned && (
+            <div className="graph-depth-hint">
+              {collapsed ? (
+                <button onClick={() => setCollapsedScope(undefined)}>
+                  {c('Mở rộng nhánh', 'Expand branches')}
+                </button>
+              ) : (
+                c('Chọn một nhánh để xem sâu hơn', 'Open a branch to see more')
+              )}
+            </div>
+          )}
+          {compactViewport && view?.parent && (
+            <button
+              className="mobile-parent icon-button"
+              aria-label={c('Lên nhánh cha', 'Go to parent branch')}
+              onClick={onParent}
+            >
+              <Icon name="arrow-bend-up-left" size={20} />
+            </button>
+          )}
+          {compactViewport && current && (
+            <button
+              className="mobile-node-icon icon-button"
+              aria-label={c('Đổi biểu tượng', 'Change icon')}
+              onClick={() => setPicker(current)}
+            >
+              <Icon name="shapes" size={20} />
+            </button>
+          )}
+          {picker && (
+            <IconPicker item={iconItem(picker)} lang={lang} close={() => setPicker(undefined)} />
+          )}
           {previewNode && (
             <div
               className="graph-preview"
@@ -703,6 +860,7 @@ export default function GraphCanvas({
           >
             <Icon name="minus" size={16} />
           </button>
+          <span>{percent}%</span>
           <button
             type="button"
             onClick={() => scaleBy(1.25)}
@@ -711,9 +869,13 @@ export default function GraphCanvas({
           >
             <Icon name="add" size={16} />
           </button>
+          <div className="graph-controls-divider" aria-hidden="true" />
           <button
             type="button"
-            onClick={fit}
+            onClick={() => {
+              setCollapsedScope(undefined);
+              fit();
+            }}
             title={c('Vừa khung', 'Fit view')}
             aria-label={c('Vừa khung', 'Fit view')}
           >

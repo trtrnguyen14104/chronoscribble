@@ -50,6 +50,7 @@ export async function configureFixtureModel(page: Page, origin: string) {
     await readFile(new URL('./spec/extraction-vi.valid.json', import.meta.url), 'utf8'),
   );
   const requests: string[] = [];
+  let failProbe = false;
   let extractionGate: Promise<void> | undefined;
   let resumeExtraction: (() => void) | undefined;
   const provider = createServer(async (request, response) => {
@@ -65,7 +66,13 @@ export async function configureFixtureModel(page: Page, origin: string) {
     const body = JSON.parse(Buffer.concat(chunks).toString());
     if (request.url === '/v1/systemone') {
       if (body.questions?.check) {
-        response.writeHead(503).end();
+        if (failProbe) {
+          failProbe = false;
+          response.writeHead(503).end();
+          return;
+        }
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ answers: { check: { noul: 1 } } }));
         return;
       }
       const labels: Record<string, string> = {
@@ -76,7 +83,8 @@ export async function configureFixtureModel(page: Page, origin: string) {
       };
       const answers = Object.fromEntries(
         Object.entries(body.questions ?? {}).map(([id, question]) => {
-          const choice = labels[id.split(':')[0]];
+          if (id.startsWith('start_')) return [id, { noul: 0 }];
+          const choice = id.startsWith('type_') ? 'paragraph' : labels[id.split(':')[0]];
           const criteria = Object.keys((question as { criteria: object }).criteria);
           return [
             id,
@@ -171,10 +179,13 @@ export async function configureFixtureModel(page: Page, origin: string) {
       headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
     });
     expect(probe.ok()).toBe(true);
-    expect(await probe.json()).toMatchObject({ classifierError: 'MODEL_PROVIDER_BUSY' });
+    expect(await probe.json()).toMatchObject({ classifier: 'jev' });
     return {
       requests,
       close,
+      failNextJevProbe() {
+        failProbe = true;
+      },
       paragraph: fixture.concepts[0].evidenceQuotes[0] as string,
       pauseExtraction() {
         extractionGate = new Promise<void>((resolve) => {
