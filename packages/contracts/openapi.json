@@ -3757,6 +3757,18 @@
             }
           },
           {
+            "name": "browse",
+            "in": "query",
+            "description": "Opt into presentation groups for wide branches. Pass overview or the returned section ID to browse its members. Stale IDs return the overview.",
+            "schema": { "type": "string", "pattern": "^(overview|section:[a-f0-9]{24})$" }
+          },
+          {
+            "name": "drafts",
+            "in": "query",
+            "description": "Filter before grouping in browse mode.",
+            "schema": { "enum": ["hide", "show"] }
+          },
+          {
             "name": "hops",
             "in": "query",
             "description": "For a concept, traverse incoming and outgoing relations within this many hops.",
@@ -3793,6 +3805,8 @@
                       "required": ["id", "kind", "label"],
                       "additionalProperties": false
                     },
+                    "sectionLabel": { "type": "string" },
+                    "scopeNodes": { "type": "integer", "minimum": 0 },
                     "totalNodes": {
                       "type": "integer",
                       "minimum": 0
@@ -3821,7 +3835,8 @@
                               "concept",
                               "unfiled",
                               "source",
-                              "ideaGroup"
+                              "ideaGroup",
+                              "section"
                             ]
                           },
                           "label": {
@@ -3842,6 +3857,7 @@
                             "minimum": 0
                           },
                           "draft": {"type":"boolean"},
+                          "examples": { "type": "array", "maxItems": 3, "items": { "type": "string" } },
                           "depth": {
                             "type": "integer",
                             "minimum": 0

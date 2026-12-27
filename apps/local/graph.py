@@ -1,5 +1,8 @@
 import json
+from bisect import bisect_right
 from collections import Counter, defaultdict
+from hashlib import sha256
+from math import ceil, isqrt
 
 from .contracts import require
 from . import semantic_topics
@@ -23,10 +26,11 @@ def resolve_concept(store, notebook_id, concept_id):
         concept_id = row["merged_into_concept_id"]
 
 
-def concept_hierarchy(store, notebook_id):
+def concept_hierarchy(store, notebook_id, anchors=None):
     concept_sources = defaultdict(list)
     for row in store.all("""
-        SELECT DISTINCT cc.concept_id,s.id AS source_id FROM concept_contents cc
+        SELECT cc.concept_id,s.id AS source_id,k.source_revision_id,MIN(k.source_start+e.start_cp) AS position
+        FROM concept_contents cc
         JOIN concepts c ON c.id=cc.concept_id AND c.notebook_id=cc.notebook_id AND c.status='active'
         JOIN concept_content_evidence m ON m.content_id=cc.id AND m.notebook_id=cc.notebook_id
         JOIN evidence e ON e.id=m.evidence_id AND e.notebook_id=m.notebook_id
@@ -44,9 +48,14 @@ def concept_hierarchy(store, notebook_id):
               ) AND json_extract(j.input_json,'$.replacesRevisionId')=k.source_revision_id
                 AND COALESCE(json_extract(j.result_json,'$.complete'),0)=0
           ))
-        ORDER BY s.title,s.id
+        GROUP BY cc.concept_id,s.id,k.source_revision_id
+        ORDER BY s.title,s.id,revision.ordinal DESC
     """, notebook_id):
-        concept_sources[row["concept_id"]].append(row["source_id"])
+        sources = concept_sources[row["concept_id"]]
+        if not sources or sources[-1] != row["source_id"]:
+            sources.append(row["source_id"])
+            if anchors is not None:
+                anchors[row["concept_id"], row["source_id"]] = (row["source_revision_id"], row["position"])
 
     relations = store.all("""
         SELECT r.id,r.from_concept_id,r.to_concept_id,COALESCE(MAX(sr.type),MAX(sc.type),r.type) AS type,r.labels_json,
@@ -78,7 +87,55 @@ def concept_hierarchy(store, notebook_id):
     return concept_sources, concept_parents, relations
 
 
-def project(store, notebook_id, kind, focus, lang, depth_mode, hops=None):
+def reading_groups(store, identifiers, nodes, anchors, concept_sources, focus, lang):
+    """Partition peers by their first eligible citation. Never create stored topics or relations."""
+    from .study_extraction import structure
+
+    outlines = {}
+    buckets = defaultdict(list)
+    for identifier in identifiers:
+        sources = concept_sources.get(identifier, [])
+        source = focus if focus in sources else next(iter(sources), None)
+        if not source:
+            buckets["", "", -1, ""].append((nodes[identifier]["label"].casefold(), identifier))
+            continue
+        revision, offset = anchors[identifier, source]
+        if revision not in outlines:
+            row = store.one("SELECT text FROM source_texts WHERE revision_id=?", revision)
+            headings = structure(row["text"])[0] if row else []
+            outlines[revision] = ([h["start"] for h in headings], headings)
+        starts, headings = outlines[revision]
+        index = bisect_right(starts, offset) - 1
+        label = headings[index]["fullName"] if index >= 0 else ""
+        buckets[nodes[source]["label"], revision, index, label].append((offset, identifier))
+
+    sections = []
+    multiple = len(outlines) > 1
+    for (title, _, _, heading), entries in sorted(buckets.items()):
+        label = f"{heading} · {title}" if heading and multiple else heading or title
+        sections.append((label, [key for _, key in sorted(entries)]))
+    # Keep very wide outlines and unstructured material navigable within the API node limit.
+    size = min(180, max(24, isqrt(len(identifiers))))
+    if sum(ceil(len(members) / (180 if label else size)) for label, members in sections) > 180 or (
+            len(sections) == 1 and len(identifiers) > size):
+        sections = [("", [key for _, members in sections for key in members])]
+    groups = {}
+    for label, members in sections:
+        batch = ceil(len(members) / ceil(len(members) / (180 if label else size)))
+        for start in range(0, len(members), batch):
+            part = members[start:start + batch]
+            title = label
+            if not label:
+                prefix = "Mục" if lang == "vi" else "Items"
+                title = f"{prefix} {start + 1}–{start + len(part)} · {nodes[part[0]]['label']}"
+            elif len(members) > batch:
+                title = f"{title} · {start // batch + 1}/{ceil(len(members) / batch)}"
+            token = "section:" + sha256((focus + "/" + part[0]).encode()).hexdigest()[:24]
+            groups[token] = (title, part)
+    return groups
+
+
+def project(store, notebook_id, kind, focus, lang, depth_mode, hops=None, browse=None, hide_drafts=False):
     notebook = store.notebook(notebook_id)
     topics = store.all("SELECT id,name,parent_id FROM topics WHERE notebook_id=? AND status='active' ORDER BY name,id",
                        notebook_id)
@@ -113,7 +170,8 @@ def project(store, notebook_id, kind, focus, lang, depth_mode, hops=None):
         parents[row["id"]] = focus if kind == "topic" and focus in memberships else (
             memberships[0] if memberships else "unfiled" if kind == "unfiled" else "notebook"
         )
-    concept_sources, concept_parents, relations = concept_hierarchy(store, notebook_id)
+    anchors = {}
+    concept_sources, concept_parents, relations = concept_hierarchy(store, notebook_id, anchors)
     note_ids = {row["id"] for row in notes}
     source_roots = defaultdict(list)
 
@@ -249,8 +307,46 @@ def project(store, notebook_id, kind, focus, lang, depth_mode, hops=None):
         ))
 
     hidden_descendants = len(depths) - len(planned)
-    if kind == "source" and source_roots.get(focus_id):
+    if kind == "source" and source_roots.get(focus_id) and not browse:
         planned.pop(focus_id, None)
+
+    navigation = {}
+    if browse:
+        if hide_drafts:
+            planned = {key: None for key in planned if key == focus_id or not nodes[key].get("draft")}
+        direct = [key for key in planned if depths[key] == 1]
+        loose = [key for key in direct if nodes[key]["kind"] == "concept" and not nodes[key]["count"]]
+        if kind == "source":
+            for key in direct:
+                memberships[key] = [focus_id]
+                nodes[key]["parentId"] = focus_id
+        wide = len(direct) > 180
+        if wide or (len(loose) > 12 and hops is None):
+            if wide and len(loose) < 13:
+                loose = direct
+            groups = reading_groups(store, loose, nodes, anchors, concept_sources, focus_id, lang)
+            if len(direct) - len(loose) + len(groups) > 199:
+                loose = direct
+                groups = reading_groups(store, loose, nodes, anchors, concept_sources, focus_id, lang)
+            if browse in groups:
+                label, members = groups[browse]
+                navigation = {"sectionLabel": label}
+                planned = dict.fromkeys([focus_id, *members])
+            elif (len(groups) > 1 or wide) and len(groups) < len(loose):
+                navigation = {"scopeNodes": len(planned)}
+                if loose == direct:
+                    # Revisit descendants through their real parent, never as orphaned peers.
+                    planned = {focus_id: None}
+                else:
+                    for key in loose:
+                        planned.pop(key)
+                for token, (label, members) in groups.items():
+                    nodes[token] = node(token, "section", label, focus_id, token, len(members))
+                    nodes[token]["examples"] = [nodes[key]["label"] for key in members[:3]]
+                    depths[token] = 1
+                planned = dict.fromkeys([focus_id, *(key for key in planned if depths[key] == 1), *groups, *planned])
+            else:
+                planned = dict.fromkeys([focus_id, *(key for _, members in groups.values() for key in members), *planned])
 
     relation_pairs = {(edge["from"], edge["to"]) for edge in connections if edge["kind"] == "relation"}
     hierarchy = []
@@ -262,6 +358,7 @@ def project(store, notebook_id, kind, focus, lang, depth_mode, hops=None):
     edges = hierarchy + [edge for edge in connections if edge["from"] in planned and edge["to"] in planned]
     visible = dict.fromkeys(list(planned)[:200])
     result = {
+        **navigation,
         "graphRevision": notebook["graphRevision"], "notebookRevision": notebook["revision"], "focusId": focus_id,
         "totalNodes": len(planned), "totalEdges": len(edges),
         "nodes": [{**nodes[node_id], "depth": depths[node_id]} for node_id in visible],

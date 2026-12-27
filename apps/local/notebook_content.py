@@ -394,7 +394,8 @@ class NotebookContent:
         require(hops is None or (kind == "concept" and hops in ("1", "2", "3")), 400,
                 "INVALID_REQUEST", "Select a concept and a distance from one to three hops.")
         return project(self.store, notebook, kind, focus, request.query.get("lang", "vi"),
-                       request.query.get("depth"), int(hops) if hops is not None else None)
+                       request.query.get("depth"), int(hops) if hops is not None else None,
+                       request.query.get("browse"), request.query.get("drafts") == "hide")
 
     def review_semantic_group(self, _, p, body):
         semantic_topics.review(self.store, p["notebookId"], p["topicId"], body["firstId"],

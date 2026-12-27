@@ -1,6 +1,7 @@
 __pycache__/
 *.py[cod]
 node_modules/
+apps/web/.icons/
 .env
 dist/
 .npm-cache/
