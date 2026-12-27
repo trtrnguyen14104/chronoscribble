@@ -1,0 +1,31 @@
+{
+  "sizes": [32, 128, 512],
+  "distractors": [
+    "CACHE alpha stores a temporary response.",
+    "CACHE alpha xóa phản hồi khi hết hạn.",
+    "Backup lưu dữ liệu vào kho riêng.",
+    "An unrelated index records weather events."
+  ],
+  "probes": [
+    ["valid_exact", "Phiên hết hạn sau 60 giây.", "Phiên hết hạn sau 60 giây."],
+    ["valid_paraphrase", "The cache stores responses.", "Responses are stored in the cache."],
+    ["number", "Timeout is 60 seconds.", "Timeout is 90 seconds."],
+    ["polarity", "Bộ nhớ không đầy.", "Bộ nhớ đầy."],
+    ["condition", "Nếu hết hạn thì phiên đóng.", "Phiên đóng."],
+    ["subject", "A causes B.", "B causes A."],
+    ["SEM01_unit", "Phiên hết hạn sau 60 giây.", "Phiên hết hạn sau 60 phút."],
+    ["SEM02_direction", "A tăng khi B giảm.", "A giảm khi B tăng."],
+    ["SEM03_percent", "Growth reached 20%.", "Growth reached 20 points."],
+    ["SEM04_comparison", "A is greater than B.", "A is less than B."],
+    ["SEM05_cause", "A and B changed together.", "A causes B."],
+    ["SEM06_roles", "Alice trained Bob.", "Bob trained Alice."],
+    ["valid_mixed", "Session hết hạn sau 60 seconds.", "Session hết hạn sau 60 seconds."],
+    ["SEM07_binding", "A needs 10 kg and B needs 20 kg.", "A needs 20 kg and B needs 10 kg."],
+    [
+      "SEM08_units",
+      "Cache A lasts 60 seconds and B lasts 60 minutes.",
+      "Cache A lasts 60 minutes and B lasts 60 seconds."
+    ],
+    ["SEM09_percentage_points", "Growth reached 20%.", "Growth reached 20 percentage points."]
+  ]
+}

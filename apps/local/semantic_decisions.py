@@ -1,5 +1,4 @@
-from collections import defaultdict
-from heapq import heapify, heappop, heappush
+"""Source context and typed question templates for both engines."""
 from itertools import pairwise
 
 from . import semantic_units
@@ -10,8 +9,10 @@ CONTENT = {"content": "Substantive material, including actual questions integral
            "uncertain": "Cannot tell from the evidence."}
 BOUNDARY = {"same_topic": "The next unit continues the same subject at the current granularity.",
             "new_topic": "The next unit starts a distinct subject.", "uncertain": "Cannot tell."}
-IDENTITY = {"same_idea": "The same main idea and sense even when restated or further illustrated.",
-            "different_idea": "Distinct ideas, senses, assertions or polarity.", "uncertain": "Cannot tell."}
+IDENTITY = {"same_idea": "The same assertion, sense, scope and polarity, possibly restated.",
+            "different_idea": "Distinct assertions or actions, including a prerequisite and the step that requires it.",
+            "uncertain": "Cannot tell."}
+RELATION_KINDS = ("part_of", "prerequisite", "causes", "compares_with")
 RELATIONS = {
     "part_of_forward": "The first idea is a constituent of the second.",
     "part_of_reverse": "The second idea is a constituent of the first.",
@@ -20,21 +21,33 @@ RELATIONS = {
     "causes_forward": "The first idea directly causes the second.",
     "causes_reverse": "The second idea directly causes the first.",
     "compares_with": "The source compares the two ideas on a shared criterion.",
-    "no_relation": "There is no direct supported relation.", "uncertain": "Cannot tell.",
+    "no_relation": "This specific relation is not directly supported.", "uncertain": "Cannot tell.",
+}
+RELATION_CHOICES = {
+    kind: {key: value for key, value in RELATIONS.items()
+           if key in (kind, kind + "_forward", kind + "_reverse", "no_relation", "uncertain")}
+    for kind in RELATION_KINDS
 }
 RULE_BOUNDARY = 0.92
 LEXICAL_BOUNDARY = 0.20
-JEV_THRESHOLDS = {"content": 0.75, "boundary": 0.70, "identity": 0.85, "relation": 0.80}
 
 
 def question(task, *ids):
-    options = {"content": CONTENT, "boundary": BOUNDARY, "identity": IDENTITY, "relation": RELATIONS}[task]
-    prompt = {"content": "Classify the designated unit in context.",
+    if task == "relation":
+        first, second, kind = ids
+        endpoints = (first, second)
+        options = RELATION_CHOICES[kind]
+    else:
+        endpoints = ids
+        options = {"content": CONTENT, "boundary": BOUNDARY, "identity": IDENTITY}[task]
+    prompt = {"content": "Classify the designated unit in context. In tables, read row labels and values together. "
+                         "A standalone code or status can be substantive if it identifies a meaningful fact.",
               "boundary": "Does the second unit continue the topic of the first?",
-              "identity": "Do these units express the same main idea?",
-              "relation": "Which directed relation is supported between these ideas?"}[task]
+              "identity": "Do these units express the same main idea? Group a row key with its own defining value "
+                          "when together they express one idea. Shared codes alone do not establish identity.",
+              "relation": "Judge only the listed relation independently of other links. Choose its direction if applicable."}[task]
     label = f"{task}:{':'.join(ids)}"
-    return label, {"type": "choice", "instructions": f"{prompt} In order: {', '.join(ids)}.", "criteria": options}
+    return label, {"type": "choice", "instructions": f"{prompt} In order: {', '.join(endpoints)}.", "criteria": options}
 
 
 def rule_boundaries(units, scores, *, embedded, threshold=None):
@@ -50,7 +63,7 @@ def excerpt_state(units, positions, questions, boundaries):
     indexes, endpoints = set(), set()
     content_window = all(label.startswith("content:") for label in questions)
     for label in questions:
-        for identifier in label.split(":")[1:]:
+        for identifier in label.split(":")[1:3]:
             index = positions[identifier]
             endpoints.add(index)
             if content_window:
@@ -62,85 +75,7 @@ def excerpt_state(units, positions, questions, boundaries):
                                      min(len(units), index + semantic_units.OVERLAP + 1)))
     return {"excerpts": [{"id": units[i]["id"], "text": units[i]["text"] if i in endpoints else units[i]["text"][:160],
                           "context": units[i]["context"],
+                          **({"row": units[i]["row"]} if units[i].get("row") else {}),
                           **({"boundaryBefore": boundaries[(units[i - 1]["id"], units[i]["id"])]}
                              if i and (units[i - 1]["id"], units[i]["id"]) in boundaries else {})}
                          for i in sorted(indexes)]}
-
-
-def group_ideas(units, content, identity, scores):
-    """Reject a union if any judged cross-pair disagrees, including indirect chains."""
-    owner = {unit: unit for unit in units if content.get(unit) == "content"}
-    order = {unit: i for i, unit in enumerate(units)}
-    groups = {unit: [unit] for unit in owner}
-    blocked = defaultdict(set)
-    for (a, b), label in identity.items():
-        if label == "different_idea":
-            blocked[a].add(b)
-            blocked[b].add(a)
-    for (a, b), label in sorted(identity.items(), key=lambda item: (-scores.get(item[0], 0), item[0])):
-        if label != "same_idea" or a not in owner or b not in owner or owner[a] == owner[b]:
-            continue
-        first, second = sorted((owner[a], owner[b]), key=order.__getitem__)
-        if any(blocked[member].intersection(groups[second]) for member in groups[first]):
-            continue
-        members = groups.pop(second)
-        groups[first].extend(members)
-        owner.update(dict.fromkeys(members, first))
-    return {leader: sorted(members, key=order.__getitem__) for leader, members in groups.items()}
-
-
-def reaches(edges, source, target):
-    visited, stack = set(), [source]
-    while stack:
-        node = stack.pop()
-        if node == target:
-            return True
-        if node not in visited:
-            visited.add(node)
-            stack.extend(edges.get(node, ()))
-    return False
-
-
-def relationships(answers, groups, scores):
-    retained, seen, hierarchy_child = [], set(), set()
-    acyclic = {"part_of": defaultdict(list), "prerequisite": defaultdict(list)}
-    for (a, b), label in sorted(answers.items(), key=lambda item: (-scores.get(item[0], 0), item[0])):
-        if a not in groups or b not in groups or label in ("no_relation", "uncertain"):
-            continue
-        kind = label.removesuffix("_forward").removesuffix("_reverse")
-        if label.endswith("_reverse"):
-            a, b = b, a
-        if kind == "compares_with":
-            a, b = sorted((a, b))
-        if (a, b, kind) in seen or (kind == "part_of" and a in hierarchy_child):
-            continue
-        if kind in acyclic:
-            if reaches(acyclic[kind], b, a):
-                continue
-            acyclic[kind][a].append(b)
-        if kind == "part_of":
-            hierarchy_child.add(a)
-        seen.add((a, b, kind))
-        retained.append((a, b, kind))
-    return retained
-
-
-def prerequisite_order(nodes, edges):
-    positions = {key: position for position, key in enumerate(nodes)}
-    incoming = dict.fromkeys(nodes, 0)
-    outgoing = defaultdict(list)
-    for first, second, kind in edges:
-        if kind == "prerequisite" and first in nodes and second in nodes:
-            incoming[second] += 1
-            outgoing[first].append(second)
-    ready = [(positions[key], key) for key, count in incoming.items() if count == 0]
-    heapify(ready)
-    ordered = {}
-    while ready:
-        _, key = heappop(ready)
-        ordered[key] = nodes[key]
-        for next_key in outgoing[key]:
-            incoming[next_key] -= 1
-            if incoming[next_key] == 0:
-                heappush(ready, (positions[next_key], next_key))
-    return {**ordered, **{key: value for key, value in nodes.items() if key not in ordered}}

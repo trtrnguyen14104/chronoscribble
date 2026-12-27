@@ -42,8 +42,6 @@ Generate a one-time bootstrap token with a CSPRNG and pass it in the launcher fr
 
 OpenAPI defines operation shape. The table describes target semantics. Report capabilities explicitly. P2 quiz and P3 agent and billing are outside the MVP API.
 
-The Node prototype used `/settings/runtime`, `/extensions/analysis-v1/settings`, `/extensions/analysis-v2/settings`, and `/extensions/knowledge-v1`. [Python decision](../adr/0005-python-local-service.md) · [Prototype evidence](../evidence/node-prototype/).
-
 ## Model connections
 
 The four provider values are `openai`, `anthropic`, `gemini`, and `openai_compatible`. The compatible branch also has preset, Base URL, HTTP consent, regular and cold-start timeouts, and schema support status. Both branches have model ID, key and Jev configuration status, revision, probe state, and `autoAnalyze`. `apiKey` and `jevKey` are write-only. GET and PATCH responses expose status flags. PATCH uses If-Match and CSRF. Where supported, omission retains the key and an empty string clears it.

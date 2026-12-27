@@ -16,10 +16,11 @@ from types import SimpleNamespace
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from apps.local import semantic_decisions as decisions, semantic_units
+from apps.local import decision_policy as policy, semantic_decisions as decisions, semantic_units
 from apps.local.contracts import Api, AppError, ROOT
 from apps.local.parse_pdf import parse
-from apps.local.semantic_analysis import SemanticAnalysis, decide, draft_plan
+from apps.local.semantic_analysis import SemanticAnalysis, decide, resolve
+from apps.local.semantic_graph import draft_plan
 from apps.local.sources import chunks, normalize_source
 from apps.local.vault import seal
 from tools.benchmark_jev import profile
@@ -82,6 +83,57 @@ def edge_key(first, second, kind):
     return first, second, kind
 
 
+def expected_choice(task, rows, edges, relation_kind=None):
+    if task == "content":
+        return "noise" if rows[0][1] is None else "content"
+    first, second = rows
+    if first[1] is None or second[1] is None:
+        return None
+    if task == "boundary":
+        return "same_topic" if first[2] == second[2] else "new_topic"
+    if task == "identity":
+        return "same_idea" if first[1] == second[1] else "different_idea"
+    if first[1] == second[1]:
+        return None
+    matches = []
+    for source, kind, target in edges:
+        if relation_kind and kind != relation_kind:
+            continue
+        if {source, target} == {first[1], second[1]}:
+            direction = "_forward" if source == first[1] else "_reverse"
+            matches.append(kind if kind == "compares_with" else kind + direction)
+    return matches[0] if len(matches) == 1 else None if matches else "no_relation"
+
+
+def calibration(case, align, records):
+    """Score raw choices before thresholding, with ten equal-width confidence bins."""
+    tasks = defaultdict(list)
+    for key, record in records.items():
+        task, *ids = key.split(":")
+        kind = ids.pop() if task == "relation" and len(ids) == 3 else None
+        rows = [case["rows"][align[key]] for key in ids if key in align]
+        truth = expected_choice(task, rows, case["edges"], kind) if len(rows) == len(ids) else None
+        tasks[task].append((record, truth))
+    report = {}
+    for task, items in tasks.items():
+        bins, brier = defaultdict(list), []
+        valid = [record for record, _ in items if record["status"] not in policy.PROTOCOL_ERRORS]
+        for record, truth in items:
+            probabilities = record.get("probabilities", {})
+            if truth not in probabilities:
+                continue
+            confidence = probabilities[record["choice"]]
+            bins[min(int(confidence * 10), 9)].append(confidence - int(record["choice"] == truth))
+            brier.append(sum((p - int(label == truth)) ** 2 for label, p in probabilities.items()))
+        report[task] = {
+            "scored": len(brier), "unscored": len(items) - len(brier),
+            "abstentionRate": mean(record["status"] != "accepted" for record in valid) if valid else None,
+            "brier": mean(brier) if brier else None,
+            "ece": sum(abs(sum(group)) for group in bins.values()) / len(brier) if brier else None,
+        }
+    return report
+
+
 def score(case, units, align, candidates, result, written):
     rows = case["rows"]
     expected_ideas = defaultdict(set)
@@ -109,7 +161,7 @@ def score(case, units, align, candidates, result, written):
         if node not in mapping and label not in matched:
             mapping[node] = label
             matched.add(label)
-    gold_edges = {edge_key(*edge) for edge in case["edges"]}
+    gold_edges = {edge_key(first, second, kind) for first, kind, second in case["edges"]}
     predicted_edges = {edge_key(mapping.get(a, a), mapping.get(b, b), kind)
                        for a, b, kind in result["edges"] if a in predicted and b in predicted}
     gold_regions = defaultdict(set)
@@ -118,9 +170,11 @@ def score(case, units, align, candidates, result, written):
     gold_parent_pairs = links(gold_regions.values()) - expected_pairs
     predicted_parent_pairs = links(set().union(*(predicted.get(node, set()) for node in children))
                                    for parent, children in result.get("sections", {}).items() if parent in written)
-    predicted_parent_pairs -= links(predicted.values())
+    predicted_pairs = links(predicted.values())
+    predicted_parent_pairs -= predicted_pairs
     return {
-        "pairs": metric(expected_pairs, links(predicted.values())),
+        "pairs": metric(expected_pairs, predicted_pairs),
+        "falseMergeRate": len(predicted_pairs - expected_pairs) / len(predicted_pairs) if predicted_pairs else None,
         "candidateRecall": metric(expected_pairs, candidate_rows)["recall"],
         "boundaries": metric(gold_boundaries, boundary_output),
         "noise": metric(gold_noise, predicted_noise),
@@ -160,7 +214,7 @@ def choose(runs):
     eligible = {}
     for engine in ("jev", "llm"):
         cases = [r for r in runs if r["engine"] == engine and r["mode"] == "end-to-end" and r["split"] == "holdout"]
-        if not cases:
+        if not cases or any(case.get("gaps") or case.get("errors") for case in cases):
             continue
         def mean_rate(samples, numerator, denominator):
             rates = []
@@ -209,6 +263,7 @@ async def benchmark(cases, args):
         topic_documents[case["topic"]].append((case, units, align))
         prep_seconds = perf_counter() - started
         sources.append({"id": case["id"], "lang": case["lang"], "format": case["format"],
+                        "retrieval": "embedding" if embedding is not None else "lexical",
                         "goldUnits": len(case["rows"]), "parsedUnits": len(units), "exactlyAligned": len(align),
                         "parserAnchors": sum(row[0] in source for row in case["rows"]),
                         "extraIdeasInsideSentences": sum(row[3] for row in case["rows"] if len(row) > 3),
@@ -226,11 +281,20 @@ async def benchmark(cases, args):
                     written = {}
                     writing_error = await client.write(subjects, case["lang"], written, lambda _: None)
                     costs = [call.get("usage", {}).get("cost") for call in models.calls]
+                    total_cost = sum(costs) if costs and all(type(item) in (int, float) and math.isfinite(item)
+                                                            and item >= 0 for item in costs) else None
+                    latency = sorted(call["ms"] for call in models.calls)
                     runs.append({"id": case["id"], "lang": case["lang"], "split": case["split"], "engine": engine,
                                  "mode": mode, "run": run + 1, "seconds": prep_seconds + perf_counter() - started,
-                                 "cost": sum(costs) if costs and all(type(item) in (int, float) and math.isfinite(item)
-                                                                     and item >= 0 for item in costs) else None,
-                                 "calls": len(models.calls), "errors": result["errors"] + ([writing_error] if writing_error else []),
+                                 "cost": total_cost, "acceptedNotes": len(written),
+                                 "costPerNote": total_cost / len(written) if total_cost is not None and written else None,
+                                 "p95RequestMs": latency[math.ceil(.95 * len(latency)) - 1] if latency else None,
+                                 "calibration": calibration(case, align, result["decisions"]),
+                                 "models": sorted({call["model"] for call in models.calls if call.get("model")}),
+                                 "returnedModels": sorted({call["returnedModel"] for call in models.calls
+                                                           if isinstance(call.get("returnedModel"), str)}),
+                                 "calls": len(models.calls), "gaps": result["gaps"],
+                                 "errors": result["errors"] + ([writing_error] if writing_error else []),
                                  **score(case, units, align, pairs, result, written)})
     repeats, case_runs = defaultdict(list), defaultdict(list)
     for run in runs:
@@ -279,12 +343,14 @@ async def cross_document(topics, clients, workspace):
                                           for i in sorted({i for pair in batch.values() for i in pair})]}
                     questions = dict(decisions.question("identity", joined[a]["id"], joined[b]["id"])
                                      for a, b in batch.values())
-                    try:
-                        answers = await client.ask(state, questions)
-                    except AppError as error:
+                    answers, error = await resolve(engine, client.ask, lambda _: state, questions)
+                    predicted.update(batch[key] for key, record in answers.items()
+                                     if policy.accepted(record) == "same_idea")
+                    if error:
                         failures.append(error.code)
                         break
-                    predicted.update(batch[key] for key, answer in answers.items() if answer == "same_idea")
+                    if any(record["status"] in policy.PROTOCOL_ERRORS for record in answers.values()):
+                        failures.append("MODEL_OUTPUT_INVALID")
                 result["runs"].append({"engine": engine, "run": repeat + 1, "failures": failures,
                                        **metric(gold, predicted)})
         results.append(result)

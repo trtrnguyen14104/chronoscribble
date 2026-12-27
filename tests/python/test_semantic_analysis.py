@@ -4,9 +4,9 @@ import unittest
 
 from aiohttp import ClientSession, web
 
-from apps.local import semantic_decisions, semantic_topics, semantic_units
-from apps.local.semantic_analysis import lookup_matches
-from apps.local.server import serve
+from apps.local import semantic_graph, semantic_topics, semantic_units
+from apps.local.semantic_graph import lookup_matches
+from provider_fixture import serve
 from test_analysis import add_source, analyze, consent, provider, wait_for_job
 from test_local_backend import authenticate, request
 
@@ -18,12 +18,14 @@ class SemanticDecisionsTests(unittest.TestCase):
         self.assertEqual([item["text"] for item in units], ["TS. An chốt lịch.", "An sẽ báo nhóm.", "Số lần", "2.5"])
         self.assertEqual(len({item["id"] for item in units}), 4)
         self.assertIn("Giá trị", units[-1]["context"])
+        self.assertEqual(units[-2]["row"], units[-1]["row"])
+        self.assertIn("Giá trị: 2.5", units[-2]["row"])
         for unit in units:
             self.assertEqual(text[unit["start"]:unit["end"]], unit["text"])
 
     def test_different_idea_blocks_transitive_union(self):
         ids = ["a", "b", "c"]
-        result = semantic_decisions.group_ideas(ids, dict.fromkeys(ids, "content"), {
+        result = semantic_graph.group_ideas(ids, dict.fromkeys(ids, "content"), {
             ("a", "b"): "same_idea", ("b", "c"): "same_idea", ("a", "c"): "different_idea",
         }, {("a", "b"): 1})
         self.assertEqual(result, {"a": ["a", "b"], "c": ["c"]})
@@ -33,9 +35,9 @@ class SemanticDecisionsTests(unittest.TestCase):
                    ("a", "c"): "prerequisite_reverse", ("a", "d"): "part_of_forward",
                    ("b", "d"): "part_of_reverse", ("a", "e"): "causes_forward"}
         scores = {("a", "c"): -1}
-        self.assertEqual(len(semantic_decisions.relationships(answers, "abcde", scores)), 5)
-        self.assertFalse(semantic_decisions.reaches({"a": ["b", "c"]}, "b", "a"))
-        self.assertEqual(semantic_decisions.relationships({
+        self.assertEqual(len(semantic_graph.relationships(answers, "abcde", scores)), 5)
+        self.assertFalse(semantic_graph.reaches({"a": ["b", "c"]}, "b", "a"))
+        self.assertEqual(semantic_graph.relationships({
             ("a", "b"): "part_of_forward", ("b", "c"): "part_of_forward", ("a", "c"): "part_of_reverse",
         }, "abc", scores), [("a", "b", "part_of"), ("b", "c", "part_of")])
 
@@ -47,7 +49,7 @@ class SemanticDecisionsTests(unittest.TestCase):
         self.assertEqual(lookup_matches(before, {**after, "duplicate": after["new"]}, False), {})
 
     def test_prerequisites_appear_before_their_dependents(self):
-        order = semantic_decisions.prerequisite_order({"a": 1, "b": 2, "c": 3}, [("c", "a", "prerequisite")])
+        order = semantic_graph.prerequisite_order({"a": 1, "b": 2, "c": 3}, [("c", "a", "prerequisite")])
         self.assertEqual(list(order), ["b", "c", "a"])
 
 
@@ -147,14 +149,14 @@ class SemanticAnalysisTests(unittest.IsolatedAsyncioTestCase):
                 answers = []
                 for key in request_body["questions"]:
                     task, *members = key.split(":")
-                    examples = [state[item] for item in members]
+                    examples = [state[item] for item in members[:2]]
                     if task == "content":
                         if examples[0] == current_units[3] and not allow_last:
                             continue
                         label = "noise" if examples[0] == current_units[-1] else "content"
                     elif task == "identity":
                         label = "same_idea" if all(item in current_units[:2] for item in examples) else "different_idea"
-                    elif examples in ([current_units[0], current_units[2]], [current_units[2], current_units[3]]):
+                    elif members[-1] == "prerequisite" and examples in ([current_units[0], current_units[2]], [current_units[2], current_units[3]]):
                         label = "prerequisite_forward"
                     else:
                         label = "no_relation"

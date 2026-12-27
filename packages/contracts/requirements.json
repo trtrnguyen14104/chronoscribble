@@ -359,6 +359,10 @@
         {
           "path": "tests/python/test_local_backend.py",
           "scope": "Check ZIP, hashes, staging, confirmation token, restore to another workspace, and rollback. The compatibility matrix remains open."
+        },
+        {
+          "path": "tests/python/test_semantic_migration.py",
+          "scope": "Stage generation 5 and 6 ZIPs and reject inconsistent semantic ownership even when archive hashes match."
         }
       ]
     },
@@ -625,6 +629,10 @@
         {
           "path": "tests/python/test_local_backend.py",
           "scope": "Restore into a new workspace, preserve notebook IDs and original bytes, reopen, and verify foreign keys. Scenes and cross-machine restore need additional checks."
+        },
+        {
+          "path": "tests/python/test_semantic_migration.py",
+          "scope": "Check source and revision IDs, node maps and accepted topic links across upgrade and portable restore."
         }
       ]
     },
@@ -673,6 +681,14 @@
         {
           "path": "tests/python/test_local_backend.py",
           "scope": "Reopen SQLite v2 and restore a same-format archive in Python. Legacy import coverage remains open."
+        },
+        {
+          "path": "tests/python/test_semantic_integrity.py",
+          "scope": "Check required ownership fields, notebook-scoped foreign keys, updates, cascades and deferred rollback."
+        },
+        {
+          "path": "tests/python/test_semantic_migration.py",
+          "scope": "Exercise generation 6 upgrade, snapshot, invalid legacy data, transaction failure and interruption between table rebuilds."
         }
       ]
     },

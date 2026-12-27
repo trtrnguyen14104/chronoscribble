@@ -1,7 +1,9 @@
 """Immutable source units and bounded candidates for semantic analysis."""
 
+import hashlib
 import re
 import unicodedata
+from bisect import bisect_left
 from collections import defaultdict
 from functools import lru_cache
 from itertools import pairwise
@@ -32,7 +34,7 @@ def sentences(text, start, end):
         yield cursor, end
 
 
-def source_spans(text):
+def source_spans(text, row_context=None):
     lines = [0, *(match.end() for match in re.finditer("\n", text))]
     if lines[-1] != len(text):
         lines.append(len(text))
@@ -65,9 +67,15 @@ def source_spans(text):
                 for row in range(line + 2, stop):
                     left, right = lines[row:row + 2]
                     cells = table_row(text[left:right], left)
+                    summary = shorten(" · ".join(
+                        f"{label['name']}: {shorten(cell['name'], 64)}"
+                        for label, cell in zip(labels, cells) if cell["name"]
+                    ), 220)
                     for col, cell in enumerate(cells[:len(labels)]):
                         caption = [heading, labels[col]["name"], cells[0]["name"] if col else ""]
                         if cell["name"]:
+                            if row_context is not None:
+                                row_context[cell["start"]] = summary
                             yield cell["start"], cell["end"], " / ".join(filter(None, caption))
             else:
                 for row in range(line + (kind == "fence"), stop):
@@ -83,9 +91,11 @@ def source_spans(text):
         line += 1
 
 
-def source_units(text, chunks):
+def source_units(text, chunks, *, outline=None):
     result, owner = [], 0
-    for start, end, context in source_spans(text):
+    rows = {}
+    for start, end, context in source_spans(text, rows):
+        row = rows.pop(start, None)
         start += len(text[start:end]) - len(text[start:end].lstrip())
         end = start + len(text[start:end].rstrip())
         if not any(char.isalnum() or unicodedata.category(char).startswith("S") for char in text[start:end]):
@@ -102,9 +112,27 @@ def source_units(text, chunks):
                 start = chunks[owner]["source_start"]
                 continue
             result.append({"id": f"u{start}", "start": start, "end": stop, "chunkId": current["id"],
-                           "text": text[start:stop], "context": shorten(context, 160)})
+                           "text": text[start:stop], "context": shorten(context, 160),
+                           **({"row": row} if row else {})})
             start = stop
+    if outline:
+        apply_outline_context(text, result, outline["entries"])
     return result
+
+
+def apply_outline_context(text, units, entries):
+    """Only enrich uncovered passages. A tentative heading ends the previous scope."""
+    pending = iter(entries)
+    heading = next(pending, None)
+    active = None
+    for unit in units:
+        while heading and heading["start"] <= unit["start"]:
+            active = heading
+            heading = next(pending, None)
+        if (active and not active["needsReview"] and not unit["context"]
+                and active["bodyStart"] <= unit["start"] < active["bodyEnd"]
+                and active["chunkId"] == unit["chunkId"] and unit["start"] >= active["end"]):
+            unit["context"] = shorten(text[active["start"]:active["end"]].strip(), 160)
 
 
 def semantic_tokens(text):
@@ -139,8 +167,14 @@ def candidates(units, embeddings=None):
     else:
         tokens = [semantic_tokens(unit["text"]) for unit in units]
         for i, words in enumerate(tokens):
-            nearby = {j for word in words for j in lexical[word][:32] if j != i}
-            ranked = sorted(nearby, key=lambda j: (-len(words & tokens[j]), j))[:NEIGHBORS]
+            nearby = set()
+            for word in words:
+                occurrences = lexical[word]
+                center = bisect_left(occurrences, i)
+                start = max(0, min(center - 16, len(occurrences) - 32))
+                nearby.update(occurrences[start:start + 32])
+            nearby.discard(i)
+            ranked = sorted(nearby, key=lambda j: (-len(words & tokens[j]), abs(i - j), j))[:NEIGHBORS]
             pairs.update(tuple(sorted((i, j))) for j in ranked)
         scores = {pair: len(tokens[i] & tokens[j]) / max(1, len(tokens[i] | tokens[j]))
                   for pair in pairs for i, j in [pair]}
@@ -153,22 +187,42 @@ def cross_document_pairs(units, split, embeddings=None):
     return [(a, b) for a, b in pairs if a < split <= b and scores.get((a, b), 0) >= minimum]
 
 
+@lru_cache(maxsize=4)
+def file_digest(path, stamp):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def embedding_version(root):
+    # Include preprocessing as well as the two files actually used for inference.
+    digest = hashlib.sha256(b"e5:passage:truncate256:mean-mask:l2:f32:v1")
+    for name in ("model.onnx", "tokenizer.json"):
+        path = root / name
+        if not path.is_file():
+            return None
+        stat = path.stat()
+        stamp = (stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino)
+        digest.update(file_digest(path, stamp).encode())
+    return digest.hexdigest()
+
+
 def local_embeddings(units, root):
     """Load a locally provisioned E5 ONNX bundle without contacting a model host."""
-    if not (root / "model.onnx").is_file() or not (root / "tokenizer.json").is_file():
+    version = embedding_version(root)
+    if not version or not units:
         return None
     try:
-        return embed_units(units, root)
+        return embed_units(units, root, version)
     except ImportError:
         return None
 
 
-def embed_units(units, root):
+def embed_units(units, root, version):
     import numpy as np
 
     if not units:
         return None
-    tokenizer, session = embedding_model(root)
+    tokenizer, session = embedding_model(root, version)
     results = []
     for start in range(0, len(units), 32):
         texts = ["passage: " + unit["text"] for unit in units[start:start + 32]]
@@ -184,7 +238,7 @@ def embed_units(units, root):
 
 
 @lru_cache(maxsize=1)
-def embedding_model(root):
+def embedding_model(root, version):
     from onnxruntime import InferenceSession
     from tokenizers import Tokenizer
 

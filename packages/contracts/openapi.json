@@ -4210,6 +4210,10 @@
                     "semanticEngine": { "enum": ["jev", "llm"] },
                     "semanticRevisionId": { "$ref": "domain.schema.json#/$defs/Id" },
                     "semanticCandidates": { "enum": ["embedding", "lexical"] },
+                    "interruptedStage": { "enum": ["boundary", "content", "identity", "relation", "writing"] },
+                    "publishedNotes": { "type": "integer", "minimum": 0 },
+                    "timings": { "$ref": "#/components/schemas/SemanticTimings" },
+                    "usage": { "$ref": "#/components/schemas/SemanticUsage" },
                     "ambiguousRelations": { "type": "integer", "minimum": 0 },
                     "draftOutline": {
                       "$ref": "#/components/schemas/DraftSourceOutline"
@@ -4268,6 +4272,20 @@
                           "minimum": 0
                         },
                         "remote": { "type": "boolean" },
+                        "decisionEngine": { "enum": ["jev", "llm"] },
+                        "inputByStage": {
+                          "description": "Approximate input tokens for a full semantic pass before retries and cross-document comparisons.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["boundary", "content", "identity", "relation", "writing"],
+                          "properties": {
+                            "boundary": { "type": "integer", "minimum": 0 },
+                            "content": { "type": "integer", "minimum": 0 },
+                            "identity": { "type": "integer", "minimum": 0 },
+                            "relation": { "type": "integer", "minimum": 0 },
+                            "writing": { "type": "integer", "minimum": 0 }
+                          }
+                        },
                         "confirmationRequired": {
                           "type": "boolean"
                         }
@@ -4313,7 +4331,8 @@
                               "properties": {
                                 "start": { "type": "integer", "minimum": 0 },
                                 "end": { "type": "integer", "minimum": 1 },
-                                "text": { "type": "string", "maxLength": 600 }
+                                "text": { "type": "string", "maxLength": 600 },
+                                "context": { "type": "string", "maxLength": 160 }
                               }
                             }
                           }
@@ -4975,7 +4994,10 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "extractConcepts": { "type": "boolean" },
+          "extractConcepts": {
+            "type": "boolean",
+            "description": "Run semantic analysis after recovering the outline. Omit or set false for outline and optional candidate review only."
+          },
           "suggestConcepts": { "type": "boolean" },
           "rewriteSummaries": { "type": "boolean" }
         },
@@ -6411,6 +6433,8 @@
               },
               "model": {
                 "enum": [
+                  "jev-1.14.0",
+                  "jev-1.16.0",
                   "jev-latest"
                 ]
               }
@@ -6536,6 +6560,27 @@
           }
         ]
       },
+      "SemanticTimings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["prepareMs", "decideMs", "writeMs"],
+        "properties": {
+          "prepareMs": { "type": "integer", "minimum": 0 },
+          "decideMs": { "type": "integer", "minimum": 0 },
+          "writeMs": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "SemanticUsage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requests", "inputTokens", "outputTokens", "unreported"],
+        "properties": {
+          "requests": { "type": "integer", "minimum": 0 },
+          "inputTokens": { "type": "integer", "minimum": 0 },
+          "outputTokens": { "type": "integer", "minimum": 0 },
+          "unreported": { "type": "integer", "minimum": 0 }
+        }
+      },
       "StudyAnalysisResult": {
         "type": "object",
         "required": [
@@ -6554,6 +6599,9 @@
           "ambiguousRelations": { "type": "integer", "minimum": 0 },
           "semanticEngine": { "enum": ["jev", "llm"] },
           "semanticCandidates": { "enum": ["embedding", "lexical"] },
+          "interruptedStage": { "enum": ["boundary", "content", "identity", "relation", "writing"] },
+          "timings": { "$ref": "#/components/schemas/SemanticTimings" },
+          "usage": { "$ref": "#/components/schemas/SemanticUsage" },
           "classifier": {
             "enum": [
               "llm",

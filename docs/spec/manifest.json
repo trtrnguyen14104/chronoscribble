@@ -36,8 +36,8 @@
     },
     {
       "path": "06-qwen-extraction.md",
-      "bytes": 15559,
-      "sha256": "5b8be378f746a4bda08e91d567391b06ae4df9084cc36fdf725e81dca9572c3b"
+      "bytes": 18750,
+      "sha256": "eee42cd79e5a4897c8abc002b8e6fbf4b69b68e1ae43bf9066d01d1773e316d5"
     },
     {
       "path": "07-entity-resolution.md",
@@ -56,8 +56,8 @@
     },
     {
       "path": "10-api-contract.md",
-      "bytes": 14045,
-      "sha256": "8831e4cd79d5cf3c71add7fe9e5a5725fee60e91bb9bbb0877bbd24ec6dd8c6d"
+      "bytes": 13786,
+      "sha256": "3a35e2a3f1120cd37af576e690f51af63ce94a877a6731a087e5fb3921d8984d"
     },
     {
       "path": "11-jobs-consistency.md",

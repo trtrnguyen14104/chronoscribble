@@ -3,6 +3,7 @@ from collections import Counter
 from itertools import islice
 
 from .contracts import AppError
+from .decision_policy import choice, is_probability
 from . import study_extraction
 
 
@@ -30,25 +31,6 @@ def windows(items):
     remaining = iter(items)
     while batch := list(islice(remaining, WINDOW)):
         yield batch
-
-
-def is_probability(value):
-    return type(value) in (float, int) and 0 <= value <= 1
-
-
-def choice(answers, identifier, criteria):
-    answer = answers.get(identifier)
-    if not isinstance(answer, dict):
-        return None, 0
-    selected, probabilities = answer.get("choice"), answer.get("probabilities")
-    if (not isinstance(selected, str) or selected not in criteria or not isinstance(probabilities, dict)
-            or probabilities.keys() != criteria.keys() or not all(map(is_probability, probabilities.values()))
-            or abs(sum(probabilities.values()) - 1) > 0.01):
-        return None, 0
-    probability = probabilities[selected]
-    if probability != max(probabilities.values()):
-        return None, 0
-    return selected, probability
 
 
 def question(instructions, criteria):

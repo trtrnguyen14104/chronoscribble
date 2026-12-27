@@ -5,7 +5,7 @@
   "properties": {
     "notes": {
       "type": "array",
-      "maxItems": 6,
+      "maxItems": 16,
       "items": {
         "type": "object",
         "additionalProperties": false,
