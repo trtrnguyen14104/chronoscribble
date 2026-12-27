@@ -106,7 +106,7 @@ def expected_choice(task, rows, edges, relation_kind=None):
 
 
 def calibration(case, align, records):
-    """Score raw choices before thresholding, with ten equal-width confidence bins."""
+    """Score selected probabilities before thresholding, using ten equal-width bins."""
     tasks = defaultdict(list)
     for key, record in records.items():
         task, *ids = key.split(":")
@@ -122,8 +122,8 @@ def calibration(case, align, records):
             probabilities = record.get("probabilities", {})
             if truth not in probabilities:
                 continue
-            confidence = probabilities[record["choice"]]
-            bins[min(int(confidence * 10), 9)].append(confidence - int(record["choice"] == truth))
+            selected = probabilities[record["choice"]]
+            bins[min(int(selected * 10), 9)].append(selected - int(record["choice"] == truth))
             brier.append(sum((p - int(label == truth)) ** 2 for label, p in probabilities.items()))
         report[task] = {
             "scored": len(brier), "unscored": len(items) - len(brier),

@@ -1,7 +1,21 @@
 """Validation, abstention and ranking policy shared by semantic decision consumers."""
+from typing import Literal, NotRequired, TypedDict
+
+POLICY_VERSION = 1
 
 JEV_THRESHOLDS = {"content": 0.75, "boundary": 0.70, "identity": 0.85, "relation": 0.80}
 PROTOCOL_ERRORS = {"missing", "invalid"}
+
+
+class DecisionRecord(TypedDict):
+    """Status refers only to the local decision policy, never to human review."""
+    status: Literal["missing", "invalid", "uncertain", "low_confidence", "accepted"]
+    choice: NotRequired[str]
+    probabilities: NotRequired[dict[str, float]]
+    selectedProbability: NotRequired[float]
+    providerConfidence: NotRequired[float]
+    threshold: NotRequired[float]
+    batch: NotRequired[int]
 
 
 def is_probability(value):
@@ -23,7 +37,7 @@ def choice(answers, identifier, criteria):
     return selected, probability
 
 
-def assess(engine, answers, key, question):
+def assess(engine, answers, key, question) -> DecisionRecord:
     """Keep valid distributions even when the classifier abstains."""
     if not isinstance(answers, dict):
         return {"status": "invalid"}
@@ -34,8 +48,13 @@ def assess(engine, answers, key, question):
         label, score = choice(answers, key, criteria)
         if label is None:
             return {"status": "invalid"}
-        record = {"choice": label, "probabilities": answers[key]["probabilities"]}
-        if label != "uncertain" and score < JEV_THRESHOLDS[key.split(":")[0]]:
+        threshold = JEV_THRESHOLDS[key.partition(":")[0]]
+        record = {"choice": label, "probabilities": dict(answers[key]["probabilities"]),
+                  "selectedProbability": score, "threshold": threshold}
+        reported = answers[key].get("confidence")
+        if is_probability(reported):
+            record["providerConfidence"] = reported
+        if label != "uncertain" and score < threshold:
             return {**record, "status": "low_confidence"}
     else:
         label = answers[key]
@@ -49,10 +68,14 @@ def accepted(record):
     return record["choice"] if record.get("status") == "accepted" else "uncertain"
 
 
-def confidence(record):
+def ranking_probability(record):
     if record.get("status") != "accepted":
         return 0
     return record.get("probabilities", {}).get(record["choice"], 0)
+
+
+# Compatibility for pre-PR04 callers. This has always been a ranking weight.
+confidence = ranking_probability
 
 
 def needs_retry(task, record):
@@ -60,6 +83,6 @@ def needs_retry(task, record):
             or (task == "content" and record["status"] != "accepted"))
 
 
-def ranked(answers, scores, confidence_scores):
+def ranked(answers, scores, probabilities):
     return sorted(answers.items(), key=lambda item: (
-        -confidence_scores.get(item[0], 0), -scores.get(item[0][:2], 0), item[0]))
+        -probabilities.get(item[0], 0), -scores.get(item[0][:2], 0), item[0]))

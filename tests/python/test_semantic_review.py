@@ -15,6 +15,7 @@ from apps.local.semantic_analysis import (
 from provider_fixture import serve
 from test_analysis import add_source, analyze, consent, provider, wait_for_job
 from test_local_backend import authenticate, request
+from test_semantic_contracts import check_trace
 
 
 def choice(question, label, score=1):
@@ -215,7 +216,8 @@ class SemanticHTTPTests(unittest.IsolatedAsyncioTestCase):
             task = next(iter(questions)).split(":")[0]
             calls.append(task)
             labels = dict(content="content", boundary="new_topic", identity="different_idea", relation="no_relation")
-            return web.json_response({"answers": {key: choice(q, labels[task]) for key, q in questions.items()
+            return web.json_response({"answers": {key: {**choice(q, labels[task]), "confidence": .13}
+                                                   for key, q in questions.items()
                                                    if task == "content" or healthy}})
 
         async def write(body):
@@ -267,6 +269,16 @@ class SemanticHTTPTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(stored["fingerprint"])
                 self.assertTrue(all(value["probabilities"] for value in stored["answers"].values()))
                 self.assertNotIn("notes", stored)
+                trace = check_trace(app.store, source["activeRevisionId"])
+                self.assertEqual(trace, stored)
+                self.assertEqual(trace["provenance"]["model"], "fixture-jev")
+                self.assertEqual(trace["provenance"]["provider"], "custom")
+                self.assertNotIn(endpoint, compact(trace))
+                self.assertNotIn("Trái Đất", compact(trace))
+                for key, item in trace["answers"].items():
+                    self.assertEqual((item["selectedProbability"], item["providerConfidence"]), (1, .13))
+                    if key.startswith("content:"):
+                        self.assertEqual(item["threshold"], .9)
 
     async def test_manual_outline_and_multi_relation_retry_share_the_semantic_pipeline(self):
         calls, contexts = [], []
@@ -352,6 +364,17 @@ class SemanticHTTPTests(unittest.IsolatedAsyncioTestCase):
 
                 # A failed outline on unstructured input cannot overwrite the earlier graph.
                 previous = app.store.one("SELECT nodes_json FROM semantic_sources")[0]
+                trace = check_trace(app.store, source["activeRevisionId"])
+                claims = [item for item in trace["publication"]["claimCandidates"] if item["field"] == "relation"]
+                for key, record in trace["answers"].items():
+                    batch = trace["batches"][record["batch"]]
+                    self.assertEqual(batch["jobId"], retry["id"] if key in missing else job["id"])
+                self.assertEqual({item["targetId"] for item in claims},
+                                 {row[0] for row in app.store.all("SELECT id FROM relation_claims")})
+                self.assertEqual({item["decisionId"].split(":")[-1] for item in claims},
+                                 {"part_of", "prerequisite", "compares_with"})
+                self.assertTrue(all(item["verificationStatus"] == "unverified" for item in claims))
+                self.assertNotIn("Restore guide", compact(trace))
                 broken_outline = True
                 replacement, _ = await request(client, app, "POST", url + "/reanalyze", headers=auth, expected=202,
                                                json={"structureOptions": {"extractConcepts": True}})
@@ -360,9 +383,14 @@ class SemanticHTTPTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(degraded["draftOutline"]["warnings"], ["MODEL_OUTPUT_INVALID"])
                 self.assertTrue(degraded["replacing"])
                 self.assertEqual(app.store.one("SELECT nodes_json FROM semantic_sources")[0], previous)
+                self.assertEqual(check_trace(app.store, source["activeRevisionId"]), trace)
                 broken_outline = False
                 again, _ = await request(client, app, "POST", url + "/retry", headers=auth, expected=202, json={})
                 await wait_for_job(client, app, auth, again["id"])
                 restored, _ = await request(client, app, "GET", url, headers=auth)
                 self.assertEqual(restored["missing"], [])
                 self.assertEqual(restored["draftOutline"], status["draftOutline"])
+                latest = check_trace(app.store, source["activeRevisionId"])
+                self.assertNotEqual(latest["provenance"]["runId"], trace["provenance"]["runId"])
+                self.assertEqual(latest["publication"]["jobId"], again["id"])
+                self.assertNotIn("publishedSemantic", json.loads(app.store.one("SELECT result_json FROM study_chunks")[0]))

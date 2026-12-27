@@ -8,6 +8,7 @@ from itertools import pairwise
 from time import perf_counter
 
 from . import decision_policy as policy, semantic_decisions as decisions, semantic_graph, semantic_units, study_extraction
+from . import semantic_contracts
 from .semantic_publication import concept_snapshot, publish, reconcile_edits
 from .contracts import CONTRACTS, AppError, compact, read_contract, require, unique_keys
 from .model_settings import checked_endpoint, compact_writer_supported
@@ -154,20 +155,24 @@ def decision_batches(questions, make_state):
         yield from decision_batches(dict(items[middle:]), make_state)
 
 
-async def resolve(engine, ask, make_state, questions):
+async def resolve(engine, ask, make_state, questions, *, trace=None):
     """Retry protocol gaps once, retaining good answers if repair fails."""
     records = {}
-    for _ in range(2):
+    for attempt in (1, 2):
+        state = make_state(questions)
         try:
-            answers = await ask(make_state(questions), questions)
+            answers = await ask(state, questions)
         except AppError as error:
             if error.status == 409:
                 raise
             if error.code != "MODEL_OUTPUT_INVALID":
                 return records, error
             answers = dict.fromkeys(questions)
+        batch = trace.record(state, questions, attempt) if trace is not None else None
         for key, question in questions.items():
             records[key] = policy.assess(engine, answers, key, question)
+            if batch is not None:
+                records[key]["batch"] = batch
         questions = {key: value for key, value in questions.items()
                      if records[key]["status"] in policy.PROTOCOL_ERRORS}
         if not questions:
@@ -176,7 +181,7 @@ async def resolve(engine, ask, make_state, questions):
 
 
 async def decide(units, pairs, scores, engine, ask, *, embedded, boundary_threshold=None, checkpoint=None,
-                 fixed_boundaries=None, parallelism=1, progress=None):
+                 fixed_boundaries=None, parallelism=1, progress=None, trace=None):
     """Resolve the same prepared candidate set with typed questions for either engine."""
     saved = {} if checkpoint is None else checkpoint[0]
     positions = {unit["id"]: i for i, unit in enumerate(units)}
@@ -203,7 +208,7 @@ async def decide(units, pairs, scores, engine, ask, *, embedded, boundary_thresh
                 batches.extend(decision_batches(pending, make_state))
 
         async def send(questions):
-            return await resolve(engine, ask, make_state, questions)
+            return await resolve(engine, ask, make_state, questions, trace=trace)
 
         completed = 0
         if progress and batches:
@@ -226,7 +231,7 @@ async def decide(units, pairs, scores, engine, ask, *, embedded, boundary_thresh
                 break
         records = {item: saved.get(key, {}) for item, (key, _) in zip(candidates, requested)}
         return ({item: policy.accepted(record) for item, record in records.items()},
-                {item: policy.confidence(record) for item, record in records.items()})
+                {item: policy.ranking_probability(record) for item, record in records.items()})
 
     if fixed_boundaries is not None:
         boundaries = fixed_boundaries
@@ -390,19 +395,28 @@ class SemanticAnalysis:
         language = self.extraction.analysis_language(self.data["outputLang"], text)
         signature = fingerprint(self.data, row, self.extraction.app.models, units, pairs, scores,
                                 embeddings is not None, language)
+        context = semantic_contracts.provenance(self.data, row, self.extraction.app.models, units, embeddings is not None)
         stored = first.get("semantic", {})
-        if stored.get("fingerprint") != signature:
+        if stored.get("fingerprint") != signature or stored.get("provenance", context) != context:
             stored = {}
-        saved, rendered = stored.get("answers", {}), stored.get("notes", {})
+        trace = semantic_contracts.DecisionBatches(self.job["id"])
+        saved = semantic_contracts.restored_answers(stored, context, trace)
+        rendered = stored.get("notes", {})
+        semantic = {"fingerprint": signature, "answers": saved, "batches": trace.entries,
+                    "notes": rendered, "provenance": context}
+        first_id = chunks[0]["id"]
 
         def checkpoint():
             self.current()
-            self.store.run("UPDATE study_chunks SET result_json=json_set(result_json,'$.semantic',json(?)) WHERE chunk_id=?",
-                           compact({"fingerprint": signature, "answers": saved, "notes": rendered}), chunks[0]["id"])
+            # A retry may replace a partial checkpoint before the new graph commits.
+            self.store.run("""UPDATE study_chunks SET result_json=json_set(
+                CASE WHEN json_type(result_json,'$.semantic.publication')='object'
+                THEN json_set(result_json,'$.publishedSemantic',json_remove(result_json->'$.semantic','$.notes'))
+                ELSE result_json END,'$.semantic',json(?)) WHERE chunk_id=?""", compact(semantic), first_id)
 
         prepared = perf_counter()
         analysis = await decide(units, pairs, scores, self.engine, self.ask, embedded=embeddings is not None,
-                                checkpoint=(saved, lambda _: checkpoint()), progress=progress,
+                                checkpoint=(saved, lambda _: checkpoint()), progress=progress, trace=trace,
                                 parallelism=JEV_PARALLELISM if self.engine == "jev" else parallelism)
         by_id = {unit["id"]: unit for unit in units}
         definitions, edges, subjects = semantic_graph.draft_plan(analysis, by_id)
@@ -442,7 +456,10 @@ class SemanticAnalysis:
         complete = not (blocked or missing or analysis["errors"] or analysis["gaps"] or error
                         or len(by_leader) != len(definitions))
         pending = [unit for unit in units if unit["id"] in missing]
-        candidates = await self.topic_candidates(analysis["groups"], by_id, by_leader, root) if complete else []
+        topic_records = []
+        candidates = []
+        if complete:
+            candidates = await self.topic_candidates(analysis["groups"], by_id, by_leader, root, topic_records, trace)
         # A failed first write can still show exact excerpts. Keep them out of
         # the accepted-note checkpoint so retry will request real titles again.
         drafts = False
@@ -457,8 +474,22 @@ class SemanticAnalysis:
             previous = self.store.one("SELECT * FROM semantic_sources WHERE source_id=?", self.data["sourceId"])
             if complete or (not self.data.get("replace") and not self.data.get("replacesRevisionId")):
                 reconcile_edits(self.store, self.notebook, self.data["sourceId"], snapshot)
-                publish(self.extraction, self.notebook, self.data, chunks, definitions, by_leader, by_id,
-                        edges, language, previous, complete, candidates)
+                claims = publish(self.extraction, self.notebook, self.data, chunks, definitions, by_leader, by_id,
+                                 edges, language, previous, complete, candidates, source_drafts=drafts)
+                if topic_records:
+                    # Another source can be deleted or replaced while its comparison is in flight.
+                    active = {r[0] for r in self.store.all(
+                        "SELECT active_revision_id FROM sources WHERE notebook_id=? AND status='ready'", self.notebook)}
+                    topic_records = [record for record in topic_records if record["revisionId"] in active]
+                publication = {"jobId": self.job["id"], "complete": complete, "sourceDrafts": drafts,
+                               "claimCandidates": claims, "topicDecisions": topic_records}
+                if self.engine == "llm":
+                    publication["ruleBoundaries"] = {f"boundary:{a}:{b}": value
+                                                     for (a, b), value in analysis["boundaries"].items()}
+                semantic["publication"] = publication
+                self.store.run("""UPDATE study_chunks SET result_json=json_set(
+                    json_remove(result_json,'$.publishedSemantic'),'$.semantic',json(?)) WHERE chunk_id=?""",
+                    compact(semantic), first_id)
             failures = list(zip(analysis["failedStages"], analysis["errors"]))
             failures.extend((task, "MODEL_OUTPUT_INVALID") for task in analysis["gaps"])
             if error:
@@ -519,12 +550,12 @@ class SemanticAnalysis:
                     start, end = item["ranges"][0]
                     pooled[row["topic_id"]][item["id"]] = {
                         "id": item["id"], "text": row["text"][start:end], "context": "",
-                        "revisionId": row["revision_id"]}
+                        "revisionId": row["revision_id"], "start": start, "end": end}
             yield from pooled.items()
             if len(rows) < 64:
                 return
 
-    async def topic_candidates(self, groups, by_id, notes, root):
+    async def topic_candidates(self, groups, by_id, notes, root, topic_records, trace):
         current = [{**by_id[key], "context": notes[key]["title"]} for key in groups if key in notes]
         candidates = []
         if not current:
@@ -546,7 +577,12 @@ class SemanticAnalysis:
                 batch = between[offset:offset + MODEL_BATCH]
                 questions = dict(decisions.question("identity", excerpts[a]["id"], excerpts[b]["id"]) for a, b in batch)
                 for subset in decision_batches(questions, make_state):
-                    records, error = await resolve(self.engine, self.ask, make_state, subset)
+                    records, error = await resolve(self.engine, self.ask, make_state, subset, trace=trace)
+                    for key, answer in records.items():
+                        other = existing[key.split(":")[2]]
+                        topic_records.append({"topicId": topic, "decisionId": key, "answer": answer,
+                                              "revisionId": other["revisionId"], "start": other["start"],
+                                              "end": other["end"]})
                     candidates.extend((topic, *key.split(":")[1:], policy.accepted(record))
                                       for key, record in records.items() if record["status"] == "accepted")
                     if error:

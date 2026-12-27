@@ -61,6 +61,9 @@ class Ownership(NodeCase):
         self.assertEqual(final['userNote'], 'mine')
         self.assertEqual(result['preferredContentId'], final['preferredContentId'])
         self.assertEqual(final['contents'][0]['summary'], 'manual')
+        manual = final['contents'][0]
+        self.assertEqual((manual['origin'], manual['reviewStatus'], manual['verificationStatus'],
+                          manual['lifecycleStatus']), ('user', 'accepted', 'unverified', 'active'))
 
     def test_stale_patch_has_no_ownership_side_effect(self):
         revision = self.current()[1]
@@ -200,7 +203,12 @@ class Accepted(NodeCase):
                            self.n, 'c'*64)
             self.store.run("UPDATE sources SET active_revision_id='ra2' WHERE id='a'")
             Extraction.detach_revision(SimpleNamespace(store=self.store), self.n, 'ra')
-        self.assertEqual(accepted(), {**original, 'needsSourceReview': True})
+        self.assertEqual(original['lifecycleStatus'], 'active')
+        self.assertEqual(original['verificationStatus'], 'unverified')
+        self.assertEqual(accepted(), {**original, 'needsSourceReview': True, 'lifecycleStatus': 'superseded'})
+        relation = self.api.relation_view(self.n, self.store.one("SELECT * FROM relations"))["claims"][0]
+        self.assertEqual((relation["origin"], relation["reviewStatus"], relation["verificationStatus"],
+                          relation["lifecycleStatus"]), ("stated", "accepted", "unverified", "superseded"))
         nodes, _, revisions, _ = view.projection(self.n, scope, 'en')
         self.assertEqual((nodes[0]['label'], nodes[0]['summary'], revisions), ('Mine', '', []))
         self.assertTrue(self.store.one('SELECT id FROM relation_claims WHERE id=?', claim))

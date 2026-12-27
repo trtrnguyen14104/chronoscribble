@@ -5,6 +5,7 @@ import json
 from . import semantic_graph, semantic_topics, study_extraction
 from .contracts import compact, require
 from .migrations import validate_semantic_nodes
+from .semantic_contracts import ClaimCandidate
 from .sources import sha256
 
 
@@ -28,7 +29,8 @@ def reconcile_edits(store, notebook, source, snapshot):
             study_extraction.record_name_edits(store, notebook, concept, json.loads(base_names), json.loads(names))
 
 
-def publish(extraction, notebook, data, chunks, definitions, notes, by_id, edges, language, previous, complete, candidates):
+def publish(extraction, notebook, data, chunks, definitions, notes, by_id, edges, language, previous, complete, candidates,
+            *, source_drafts=False):
     store = extraction.store
     revision, source = data["revisionId"], data["sourceId"]
     before = json.loads(previous["nodes_json"]) if previous else {}
@@ -37,6 +39,7 @@ def publish(extraction, notebook, data, chunks, definitions, notes, by_id, edges
     planned, by_new = semantic_graph.publication_plan(
         before, bool(previous and previous["revision_id"] == revision), definitions, by_id, notes)
     now, contents, claims = {}, set(), set()
+    claim_candidates: list[ClaimCandidate] = []
     for key, item in sorted(planned.items(), key=lambda entry: (min(entry[1]["ranges"]), entry[0])):
         anchors = []
         for member in item["members"]:
@@ -59,6 +62,12 @@ def publish(extraction, notebook, data, chunks, definitions, notes, by_id, edges
             1 if item["kind"] == "group" else 2, scope, citations=evidence, semantic=True)
         now[key] = {**item, "id": identifier, "scope": scope, "chunkId": chunk, "evidenceId": evidence[0]}
         contents.add(content)
+        # Reference only the units actually visible to the writer. Source fallback uses one excerpt.
+        visible = item["members"][:1 if source_drafts else semantic_graph.WRITER_MEMBER_LIMIT]
+        for field in ("title", "summary", "markdown"):
+            if written[field].strip():
+                claim_candidates.append({"field": field, "targetId": content, "unitIds": visible,
+                                         "origin": "extracted", "verificationStatus": "unverified"})
     prepared = semantic_graph.publication_edges(now, edges)
     if complete:
         desired = {(left["id"], right["id"], edge_type) for left, right, edge_type in prepared}
@@ -77,6 +86,16 @@ def publish(extraction, notebook, data, chunks, definitions, notes, by_id, edges
             {"type": edge_type, "note": "", "evidence": (left["evidenceId"], right["evidenceId"])})
         if claim:
             claims.add(claim)
+            # Endpoint citations are candidates for checking, never proof of the relation.
+            pair = [left["members"][0], right["members"][0]]
+            candidate: ClaimCandidate = {"field": "relation", "targetId": claim, "unitIds": pair,
+                                         "origin": "inferred", "verificationStatus": "unverified"}
+            if left["kind"] == right["kind"] == "idea":
+                # The question uses source order, including reverse answers and part_of -> includes.
+                a, b = sorted(pair, key=lambda key: by_id[key]["start"])
+                kind = "part_of" if edge_type == "includes" else edge_type
+                candidate["decisionId"] = f"relation:{a}:{b}:{kind}"
+            claim_candidates.append(candidate)
     if complete or previous:
         for chunk in chunks:
             study_extraction.clear_obsolete(store, notebook, chunk["id"], contents, claims)
@@ -135,3 +154,4 @@ def publish(extraction, notebook, data, chunks, definitions, notes, by_id, edges
         notebook)
     if now or before or complete:
         store.touch(notebook, True)
+    return claim_candidates

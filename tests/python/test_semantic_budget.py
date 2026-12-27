@@ -12,6 +12,7 @@ from apps.local.semantic_analysis import SemanticAnalysis, decide, writing_batch
 from apps.local.server import serve
 from test_analysis import add_source, consent, provider, wait_for_job
 from test_local_backend import authenticate, request
+from test_semantic_contracts import check_trace
 
 
 def ideas(count):
@@ -134,11 +135,17 @@ class SemanticBudgetTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(status["sourceDrafts"])
                 self.assertEqual(status["publishedNotes"], 1)
                 self.assertEqual(status["missing"][0]["code"], "MODEL_OUTPUT_TRUNCATED")
+                trace = check_trace(app.store, source["activeRevisionId"])
+                self.assertTrue(trace["publication"]["sourceDrafts"])
+                self.assertNotIn(text, json.dumps(trace))
                 retry, _ = await request(client, app, "POST", url + "/retry", headers=auth, expected=202, json={})
                 await wait_for_job(client, app, auth, retry["id"])
                 final, _ = await request(client, app, "GET", url, headers=auth)
                 self.assertEqual(final["missing"], [])
                 self.assertTrue(seen[0]["copySummary"])
+                recovered = check_trace(app.store, source["activeRevisionId"])
+                self.assertFalse(recovered["publication"]["sourceDrafts"])
+                self.assertEqual(recovered["answers"], trace["answers"])
                 self.assertEqual(final["usage"], {"requests": 1, "inputTokens": 44, "outputTokens": 7, "unreported": 0})
                 self.assertEqual([tuple(row) for row in app.store.all("SELECT name,summary FROM concept_contents")],
                                  [("Review", text)])

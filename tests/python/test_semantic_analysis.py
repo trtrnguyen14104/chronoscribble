@@ -9,6 +9,7 @@ from apps.local.semantic_graph import lookup_matches
 from provider_fixture import serve
 from test_analysis import add_source, analyze, consent, provider, wait_for_job
 from test_local_backend import authenticate, request
+from test_semantic_contracts import check_trace
 
 
 class SemanticDecisionsTests(unittest.TestCase):
@@ -109,6 +110,12 @@ class SemanticAnalysisTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(result["complete"])
                 self.assertEqual(set(writing_seen), {"semantic_write"})
                 self.assertIn("identity", decisions_seen)
+                trace = check_trace(app.store, sources[1]["activeRevisionId"])
+                comparison, = trace["publication"]["topicDecisions"]
+                self.assertEqual(comparison["answer"]["choice"], "same_idea")
+                self.assertEqual(comparison["revisionId"], sources[0]["activeRevisionId"])
+                self.assertEqual(comparison["topicId"], topic["id"])
+                self.assertNotIn("phát hành", json.dumps(trace, ensure_ascii=False))
                 graph_url = f"{prefix}/graph/projection?kind=topic&id={topic['id']}"
                 graph, _ = await request(client, app, "GET", graph_url, headers=headers)
                 pair = graph["groupReviews"][0]
@@ -137,6 +144,21 @@ class SemanticAnalysisTests(unittest.IsolatedAsyncioTestCase):
                               json={"firstId": pair["firstId"], "secondId": pair["secondId"], "accepted": False})
                 graph, _ = await request(client, app, "GET", graph_url, headers=headers)
                 self.assertNotIn("ideaGroups", graph)
+
+                # The other document's trace must forget references to a purged source.
+                omit_second = False
+                job, _ = await request(client, app, "POST", f"{prefix}/sources/{sources[1]['id']}/analysis/reanalyze",
+                                       expected=202, headers=headers, json={})
+                await wait_for_job(client, app, headers, job["id"])
+                trace = check_trace(app.store, sources[1]["activeRevisionId"])
+                self.assertTrue(trace["publication"]["topicDecisions"])
+                await request(client, app, "DELETE", f"{prefix}/sources/{sources[0]['id']}",
+                              headers={**headers, "If-Match": f'"{sources[0]["revision"]}"'}, expected=204)
+                remaining = check_trace(app.store, sources[1]["activeRevisionId"])
+                self.assertEqual(remaining["publication"]["topicDecisions"], [])
+                self.assertEqual(remaining["answers"], trace["answers"])
+                self.assertNotIn(sources[0]["activeRevisionId"], json.dumps(remaining))
+                self.assertFalse(app.store.all("PRAGMA foreign_key_check"))
 
     async def test_first_upload_shows_partial_graph_then_retry_completes_with_relationship_hops(self):
         allow_last = False
@@ -181,6 +203,11 @@ class SemanticAnalysisTests(unittest.IsolatedAsyncioTestCase):
                 status_url = f"{prefix}/sources/{source['id']}/analysis"
                 status, _ = await request(client, app, "GET", status_url, headers=headers)
                 self.assertEqual(status["semanticEngine"], "llm")
+                partial = check_trace(app.store, source["activeRevisionId"])
+                self.assertFalse(partial["publication"]["complete"])
+                self.assertTrue(partial["publication"]["ruleBoundaries"])
+                self.assertTrue(all("selectedProbability" not in answer and "providerConfidence" not in answer
+                                    for answer in partial["answers"].values()))
                 self.assertEqual(status["missing"][0]["unclassified"][0]["text"], current_units[3])
                 view, _ = await request(client, app, "GET", f"{prefix}/graph/projection?kind=source&id={source['id']}",
                                         headers=headers)
@@ -196,6 +223,10 @@ class SemanticAnalysisTests(unittest.IsolatedAsyncioTestCase):
                 await wait_for_job(client, app, headers, retry["id"])
                 status, _ = await request(client, app, "GET", status_url, headers=headers)
                 self.assertEqual(status["missing"], [])
+                final = check_trace(app.store, source["activeRevisionId"])
+                self.assertTrue(final["publication"]["complete"])
+                self.assertEqual(partial["provenance"], final["provenance"])
+                self.assertNotIn("Thảo luận", json.dumps(final, ensure_ascii=False))
                 start = notes[current_units[0]]
                 hops, _ = await request(client, app, "GET", f"{prefix}/graph/projection?kind=concept&id={start}&hops=2",
                                         headers=headers)

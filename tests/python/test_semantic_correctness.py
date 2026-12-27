@@ -113,9 +113,11 @@ class LargeGroup(WorkspaceCase):
             dict(groups={'a':ids}, edges=[], sections={}), rows)
         self.assertEqual(len(subjects[0]['excerpts']), 8)
         with self.store.transaction():
-            semantic_publication.publish(SimpleNamespace(store=self.store), self.n,
+            candidates = semantic_publication.publish(SimpleNamespace(store=self.store), self.n,
                 dict(sourceId='a', revisionId='ra'), [dict(id='k', text=text, source_start=0)],
                 definitions, {'a':dict(title='Group', summary='a', markdown='')},
                 rows, edges, 'en', None, False, [])
+        self.assertEqual([item['field'] for item in candidates], ['title', 'summary'])
+        self.assertTrue(all(item['unitIds'] == ids[:8] for item in candidates))
         self.assertEqual({row[0] for row in self.store.all(
             'SELECT quote FROM evidence JOIN concept_content_evidence ON evidence.id=evidence_id')}, set(ids))

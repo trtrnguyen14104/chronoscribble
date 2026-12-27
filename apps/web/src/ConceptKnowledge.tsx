@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
-import { all, api, ApiError, isCurrentContent, type Concept } from './api';
+import { all, api, ApiError, isCurrentContent, type ClaimState, type Concept } from './api';
 import { sourceHref, type SourceLocation } from './source-context';
 import { conceptName, statusLabel } from './i18n';
 import { SourceMarkdown } from './SourceMarkdown';
@@ -21,14 +21,11 @@ interface Relation {
   toConceptId: string;
   type: string;
   labels: { en?: string; vi?: string };
-  claims: {
+  claims: (ClaimState & {
     id: string;
-    origin: string;
-    reviewStatus: string;
-    evidenceIds: string[];
     note?: string;
     structural?: boolean;
-  }[];
+  })[];
 }
 
 export function EvidenceView({

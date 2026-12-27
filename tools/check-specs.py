@@ -130,7 +130,7 @@ def main():
             db.execute(extension['sql'])
         db.executescript((CONTRACTS / 'semantic-storage.sql').read_text(encoding='utf-8'))
         result('sqlite_storage_v2_foreign_key_check', not db.execute('PRAGMA foreign_key_check').fetchall())
-    for task in ('decisions', 'writing'):
+    for task in ('decisions', 'writing', 'trace'):
         Draft202012Validator.check_schema(load(CONTRACTS / f'semantic-{task}.schema.json'))
 
     catalog = load(CONTRACTS / 'requirements.json')

@@ -8,6 +8,9 @@ from .decision_policy import ranked
 from .sources import sha256
 
 
+WRITER_MEMBER_LIMIT = 8
+
+
 def group_ideas(units, content, identity, scores, confidence_scores=None):
     """Reject a union if any judged cross-pair disagrees, including indirect chains."""
     owner = {unit: unit for unit in units if content.get(unit) == "content"}
@@ -144,7 +147,7 @@ def draft_plan(analysis, by_id):
             order.append(parents[leader])
     subjects = [{"id": leader, "role": definitions[leader]["kind"],
                  "excerpts": [{field: by_id[key][field] for field in ("text", "context", "row") if field in by_id[key]}
-                              for key in definitions[leader]["members"][:8]]}
+                              for key in definitions[leader]["members"][:WRITER_MEMBER_LIMIT]]}
                 for leader in order]
     return definitions, edges, subjects
 

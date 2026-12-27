@@ -4,6 +4,7 @@ import re
 
 from .contracts import Reply, compact, match_revision, new_id, require, stamp
 from .study_extraction import remove_claims
+from .semantic_contracts import remove_topic_references
 
 
 LOG = logging.getLogger(__name__)
@@ -151,6 +152,7 @@ class Deletion:
         """, compact(sorted(chunks)), f"semantic:{identifier}:*", notebook)
         self.remove("semantic_topic_links", "first_id", semantic_ids)
         self.remove("semantic_topic_links", "second_id", semantic_ids)
+        remove_topic_references(self.store, notebook, revision_ids)
         references |= affected
         jobs |= self.remove_snapshots(notebook, references)
         self.check_idle(jobs)

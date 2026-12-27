@@ -119,6 +119,10 @@
         {
           "path": "tests/python/test_semantic_analysis.py",
           "scope": "Provider fixtures for both engines, exclusive source ownership, conflict rejection and resumable partial publication."
+        },
+        {
+          "path": "tests/python/test_semantic_contracts.py",
+          "scope": "Selected probabilities, optional provider confidence, calibration, ranking and checkpoint compatibility."
         }
       ]
     },
@@ -147,6 +151,10 @@
         {
           "path": "tests/python/test_semantic_ownership.py",
           "scope": "Reanalysis preserves reviewed content and identifies superseded citations while retaining the original review."
+        },
+        {
+          "path": "tests/python/test_semantic_review.py",
+          "scope": "Published claim references and decision provenance survive an unsuccessful replacement and switch on successful retry."
         }
       ]
     },

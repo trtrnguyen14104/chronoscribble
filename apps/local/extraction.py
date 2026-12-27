@@ -11,7 +11,7 @@ from .provider_transport import retry_delay
 from .semantic_analysis import SemanticAnalysis
 from .semantic_estimate import estimate_pass
 from .sources import PDF_PARSER, TEXT_PARSER, normalize, normalize_source, parse_file, sha256
-from . import structure_recovery, study_extraction
+from . import semantic_contracts, structure_recovery, study_extraction
 
 
 LOG = logging.getLogger(__name__)
@@ -368,11 +368,13 @@ class Extraction:
             **({"replacesRevisionId": replaces_revision} if replaces_revision else {}),
             **({"automaticImport": True} if automatic_import else {}),
         })
-        for row in chunks:
+        for index, row in enumerate(chunks):
             if reset or row["run_id"] is None:
-                self.store.run("""INSERT INTO study_chunks VALUES (?,?,'pending','{}')
+                retained = (semantic_contracts.preserve_publication(self.store, row["id"])
+                            if reset and index == 0 else "{}")
+                self.store.run("""INSERT INTO study_chunks VALUES (?,?,'pending',?)
                                ON CONFLICT(chunk_id) DO UPDATE SET run_id=excluded.run_id,
-                               state='pending',result_json='{}'""", row["id"], run_id)
+                               state='pending',result_json=excluded.result_json""", row["id"], run_id, retained)
         self.set_progress(job, "queued", sum(row["state"] == "complete" for row in chunks if not reset), len(chunks))
         self.wake.set()
         return self.sources.job(job)

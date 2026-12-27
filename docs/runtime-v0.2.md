@@ -49,6 +49,18 @@ Semantic publication checks the active source and compares concept revisions wit
 
 Cleanup preserves reviewed content and claims. An accepted extraction with missing or superseded citations keeps its review and returns the optional `needsSourceReview` flag. Inspect the original in the detail view. Its summary is excluded from current previews and new diagrams. Explicit source deletion still purges source-derived material.
 
+## Semantic decision and evidence contracts
+
+The [local trace contract](../packages/contracts/semantic-trace.schema.json) describes a publication. The model wire schemas and prompts remain unchanged. The first chunk of each source revision carries the current checkpoint in `study_chunks.result_json.semantic`. Use `semantic_contracts.published_trace` to read the last published decisions without the temporary writer notes. During a replacement the previous publication moves to `publishedSemantic` until the graph and its trace commit together. This retains one publication per revision. Older workspaces can resume matching checkpoints with validated probabilities. They lack request hashes and provider confidence for earlier calls.
+
+The answer key encodes the task, ordered units and optional relation kind. Shared provenance records the run, source revision, classifier and writer configuration, retrieval mode and policy version. Model names identify the configured selection. A moving alias does not establish a resolved model version. The zero-based `batch` index points into `batches`. Each entry identifies the original job and hashes the shared state and questions of that request. Attempt 2 denotes targeted repair. A reused answer retains its original job even if retry changes its index. These fields exclude the raw prompt, credentials, endpoint and source text. Existing resumable writer notes and the passages shown for incomplete coverage remain local. Cross-document decisions reference the other revision and its range. Deleting that source removes those references.
+
+For [TypeSafe Choice](https://docs.typesafe.ai/primitives/choice), `selectedProbability` is the chosen entry in the validated distribution. It drives thresholding, ranking and calibration. Optional `providerConfidence` describes the distribution and never changes those decisions. LLM choices have no invented scores. The policy status `accepted` permits a vote. Graph resolution can still block a union or edge.
+
+Each `ClaimCandidate` refers to a content ID and field (title maps to name), or a relation claim ID. The unit IDs refer to normalized revision offsets in Unicode code points, with an exclusive end. Writer candidates use the excerpts presented to the writer. Source fallback uses one unit. Relation candidates use endpoint citations in graph direction. A group hierarchy edge can be derived without a relation question. These references do not establish entailment.
+
+Concept content and relation claims retain `origin` and human `reviewStatus`. Optional `verificationStatus` is currently `unverified`, including after human acceptance. Optional `lifecycleStatus` reports `active`, `superseded` or `unavailable` based on the backing revisions. Personal content can remain active without citations. Older strict response validators need the updated domain schema. This change keeps SQLite migration 7 and ZIP format 2.
+
 ## Contract and release evidence
 
 - Track the released surface in `packages/contracts/openapi.json`. The bundled UI and Python are versioned together. The old extension namespaces belonged to earlier builds. Historical study and knowledge data remain covered by the supported workspace and backup format.
