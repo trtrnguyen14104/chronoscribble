@@ -7,12 +7,13 @@ Chronoscribble is an open-source, local-first notebook for studying documents. B
 
 > **Alpha** · Build from source on Windows. Open PDF pages in their original layout, browse extracted headings, and build a cited study graph with an authorized model.
 
-![Chronoscribble notebook showing a knowledge graph alongside notes and an expanded source layout table](docs/images/chronoscribble-notebook.png)
+![Chronoscribble showing a computer networks notebook with DNS, HTTP, MQTT and WebSocket branches](docs/images/chronoscribble-notebook.png)
 
 ## What you can do
 
 - Read PDFs with selectable text, Markdown, plain text, or pasted notes.
 - Organize sources into topics, look up terms in the knowledge graph, and return to the original passage.
+- Explore one to three generations of a branch and choose topic symbols from Phosphor or Simple Icons.
 - Export diagrams as SVG or PNG and move a workspace with a ZIP backup.
 
 ## Quick start
@@ -31,12 +32,14 @@ Keep the terminal running and open the printed launcher file in your browser wit
 
 ## Documentation
 
+The [documentation index](docs/README.md) separates current guides, specifications, verification reports and architecture proposals.
+
 - [User guide](docs/user-guide.md) covers importing documents, reading, workspace settings, and backups.
 - [Development](docs/development.md) covers local changes, testing, and CI.
 - [Architecture](docs/architecture.md) explains how the browser, service, and workspace fit together.
 - [Implementation status](docs/IMPLEMENTATION.md) shows how to read the work-package coverage and evidence.
 - [Runtime specification](docs/runtime-v0.2.md) describes the Windows alpha, API, and supported workspace formats.
-- [Architecture decisions](docs/adr/) record accepted and superseded decisions. [Node prototype evidence](docs/evidence/node-prototype/) and [Python recovery evidence](docs/evidence/python-recovery.md) identify the builds and configurations tested.
+- [Architecture decisions](docs/adr/) record accepted and superseded decisions. [Verification reports](docs/evidence/README.md) identify the builds and configurations tested.
 
 ## Product specification
 

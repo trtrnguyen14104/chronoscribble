@@ -18,7 +18,7 @@ Python reads the OpenAPI, JSON Schemas, migrations and prompt from `packages/con
 
 1. The service validates an import, keeps the original bytes as a SHA-256-addressed blob, and stores normalized text as a source revision with chunks in SQLite. [Import service](../apps/local/sources.py).
 2. The reader loads that revision and uses saved anchors to navigate between a concept and its source. Notes, topics, and graph data are part of the notebook. [Reader navigation](../apps/web/src/source-context.ts).
-3. An explicit Analyze request starts a job on the Python worker after permission checks. The worker validates model output and publishes draft nodes, relations, source anchors and checkpoints in a transaction per chunk. [Extraction worker](../apps/local/extraction.py).
+3. An explicit Analyze request starts a job on the Python worker after permission checks. The semantic worker checkpoints decisions and notes, then publishes draft nodes, relations and source anchors together. [Extraction worker](../apps/local/extraction.py).
 4. The service builds a diagram scene from existing concepts and relationships. Saved scene versions supply the input for local SVG and PNG rendering. [Diagram service](../apps/local/diagrams.py).
 
 The workspace contains `workspace.sqlite`, source blobs, staged uploads, launcher files, and artifacts. A full backup snapshots SQLite and packages the referenced blobs and renderer assets. Restore verifies and stages the archive before switching the active workspace. [Workspace implementation](../apps/local/workspace.py), [backup](../apps/local/backup.py), [restore](../apps/local/restore.py).
@@ -46,3 +46,12 @@ Use the same normalized source contract at each backend boundary. Parser output 
 The larger chunk sizes tested locally reduced split blocks and repeated plain-text input. Keep the current target until grounded model extraction, context limits and latency can be compared at the larger size. Treat deterministic reading order, node assignment and model output as separate measurements. [Chunk probe](evidence/document-quality.md#chunk-size-comparison).
 
 The source planner assigned both explicit parents before model extraction. Supplying those decisions to the local model increased valid parent outputs from 0/4 to 4/4 across paired repeats. Both prompt variants timed out on the unmarked prose. Keep the deterministic decisions for explicit structure and record prose coverage separately from structured cases in model evaluations. [Paired model experiment](evidence/document-quality.md#local-model-and-source-planning).
+
+## Semantic analysis boundaries
+
+Manual analysis with Jev can recover a draft outline before the shared semantic pass. Explicit outline-only requests and retries of older chunk jobs retain their saved behavior. The [worker](../apps/local/semantic_analysis.py) coordinates the stages and owns the publication transaction.
+
+- [Decision policy](../apps/local/decision_policy.py) validates choices, retains uncertainty and ranks accepted evidence.
+- [Graph resolution](../apps/local/semantic_graph.py) groups ideas, rejects conflicting parents and cycles, and matches prior ownership. [Publication](../apps/local/semantic_publication.py) verifies anchors and persists the resulting nodes, claims and topic links.
+- [Provider transport](../apps/local/provider_transport.py) owns connection pools, HTTP errors and retry timing. [Model settings](../apps/local/model_settings.py) owns credentials, consent, provider payloads and metering.
+- The [credential vault](../apps/local/vault.py) selects the Windows DPAPI adapter. Unsupported systems reject secret operations. Python HTTP fixtures can inject a process-local test vault. It is unavailable through the application settings and API.

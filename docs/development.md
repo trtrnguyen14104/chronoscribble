@@ -44,6 +44,8 @@ Install the optional embedding runtime and pinned public E5 model. The installer
 
 The offline runner measures source parsing, sentence alignment and the embedding boundary baseline. Use `--split holdout` after freezing parameters. Add `--live` to compare the three-run Jev and LLM results with the dedicated `CHRONOSCRIBBLE_BENCH_PRIMARY_URL`, `CHRONOSCRIBBLE_BENCH_PRIMARY_MODEL`, `CHRONOSCRIBBLE_BENCH_JEV_MODEL` and `CHRONOSCRIBBLE_BENCH_JEV_KEY` settings. The existing optional primary preset and key also apply. The live runner sends the authored benchmark corpus and records costs when the provider reports them.
 
+The live report includes model IDs, p95 request latency, cost per accepted note when all prices are available, and false merge rate. Calibration uses raw probabilities before applying thresholds. Each task reports the multiclass Brier score, top-choice expected calibration error over ten equal-width bins, abstention rate and unscored count. Missing probabilities and ambiguous or unmatched gold labels stay unscored. The relation fixture stores triples in source, kind, target order. Earlier reports that interpreted the middle field as the target need a new run.
+
 On 14 December 2026, the Windows offline run aligned 35/35 development units and 40/40 hold-out units. The hold-out baseline matched 7 of 8 annotated boundaries and proposed 20 boundaries in total. One hold-out sentence carried an additional idea beyond the main sentence label. These results cover source preparation and embedding boundaries. Engine selection requires live decisions.
 
 ## Measure Jev topic suggestions

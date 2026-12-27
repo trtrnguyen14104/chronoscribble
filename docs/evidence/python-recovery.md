@@ -1,4 +1,4 @@
-# Python runtime recovery review
+# Local runtime verification
 
 29 November 2026. The candidate was in the working tree. Windows checks used a separate copy of Git-visible files, installed from the lockfile with `npm ci --offline`, and ran `npm run check`. HEAD `6b4449d` held only LICENSE. These results apply to that review candidate. GitHub CI records a SHA when run on a commit.
 
@@ -29,7 +29,7 @@ Ollama 0.40.19 ran on loopback with `qwen3.5:9b`, digest `56671c2ab9385f9cfcb404
 | English after retaining JSON Schema on repair | Ollama returned a server error during the probe and Python returned `502 MODEL_UNAVAILABLE`. The run stopped before sending synthetic text | Extraction unmeasured |
 | English once Ollama responded again | Probe passed at 17.06 seconds. The first output passed validation and correctly included MQTT `uses` Publish/Subscribe, but incorrectly inferred an `alternative` relation from HTTP negation | 90.58 seconds |
 
-G-02 remained open. Two cases showed that the worker could receive and store drafts while also missing or misclassifying relations. The review screen requires claim selection before commit. A broader gold corpus, approved quality and latency thresholds, and peak RAM and VRAM measurements remained open. Migration support applies to verified workspace and ZIP schemas. Wider Node compatibility requires authenticated fixtures. Power-loss rehearsal, RPO/RTO, a hard PDF memory cap, and retention policy remain under the relevant gates.
+G-02 remained open. Two cases showed that the worker could receive and store drafts while also missing or misclassifying relations. The review screen requires claim selection before commit. A broader gold corpus, approved quality and latency thresholds, and peak RAM and VRAM measurements remained open. Migration support applies to verified workspace and ZIP schemas. Support for additional formats requires authenticated fixtures. Power-loss rehearsal, RPO/RTO, a hard PDF memory cap, and retention policy remain under the relevant gates.
 
 ## Manual review
 

@@ -4,7 +4,7 @@ Start with the [project README](../../README.md#documentation). Decisions are re
 
 | ADR | Status |
 |---|---|
-| [0001 · Local Node prototype](0001-local-prototype.md) | Superseded by 0005 |
+| [0001 · Local web prototype](0001-local-prototype.md) | Superseded by 0005 |
 | [0002 · Knowledge API extension](0002-knowledge-api-extension.md) | Superseded by 0007 |
 | [0003 · Reviewed topic grouping](0003-reviewed-topic-grouping.md) | Superseded by 0005 |
 | [0004 · OpenAI-compatible prototype adapter](0004-openai-compatible-models.md) | Superseded by 0005 |
