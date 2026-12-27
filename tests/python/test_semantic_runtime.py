@@ -69,13 +69,14 @@ class EmbeddingStorageTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with closing(Workspace(tmp)) as store:
                 store.run("DROP TABLE semantic_embeddings")
+                store.run("DROP TABLE concept_name_edits")
                 for table, ddl in legacy_ownership().items():
                     store.run(f"DROP TABLE {table}")
                     store.run(ddl)
                 store.run("DELETE FROM schema_migrations WHERE version>=5")
                 store.run("UPDATE model_connection SET jev_key=?", b"fixture")
             with closing(Workspace(tmp)) as store:
-                self.assertEqual(store.one("SELECT MAX(version) FROM schema_migrations")[0], 6)
+                self.assertEqual(store.one("SELECT MAX(version) FROM schema_migrations")[0], 7)
                 self.assertEqual(json.loads(store.meta("classifier_connection"))["model"], "jev-latest")
                 self.assertEqual(store.one("SELECT count(*) FROM semantic_embeddings")[0], 0)
             self.assertTrue(list(Path(tmp).glob("workspace.before-migration-*.sqlite")))

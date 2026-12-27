@@ -500,6 +500,7 @@ class AnalysisTests(unittest.IsolatedAsyncioTestCase):
                 store.run("INSERT INTO model_usage (provider,model,input_tokens,output_tokens,requests,unreported) "
                           "VALUES ('openai','old-model',10,4,1,0)")
                 store.run("DROP TABLE jev_usage")
+                store.run("DROP TABLE concept_name_edits")
                 store.run("DELETE FROM schema_migrations WHERE version>=3")
                 for name in ("semantic_sources", "semantic_relations", "semantic_topic_links"):
                     store.run(f"DROP TABLE {name}")

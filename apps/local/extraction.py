@@ -665,6 +665,7 @@ class Extraction:
             UPDATE concepts SET status='deleted',revision=revision+1
             WHERE notebook_id=? AND status='active' AND preferred_content_id IS NULL
               AND COALESCE(user_note,'')='' AND EXISTS (SELECT 1 FROM study_identity i WHERE i.concept_id=concepts.id)
+              AND NOT EXISTS (SELECT 1 FROM concept_name_edits WHERE concept_id=concepts.id)
               AND NOT EXISTS (SELECT 1 FROM concept_contents cc WHERE cc.concept_id=concepts.id)
               AND NOT EXISTS (SELECT 1 FROM concept_mentions m WHERE m.concept_id=concepts.id)
               AND NOT EXISTS (SELECT 1 FROM relations r WHERE r.from_concept_id=concepts.id OR r.to_concept_id=concepts.id)

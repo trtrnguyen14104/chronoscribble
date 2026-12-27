@@ -63,9 +63,12 @@ class Diagrams:
             notebook,
         )}
 
+        active = {row[0] for row in self.store.all(
+            "SELECT active_revision_id FROM sources WHERE notebook_id=? AND status='ready'", notebook)}
+
         def allowed(ids):
             return bool(ids) and all(identifier in evidence and
-                                     (kind == "selection" or evidence[identifier]["source_revision_id"] in revisions)
+                                     evidence[identifier]["source_revision_id"] in (active if kind == "selection" else revisions)
                                      for identifier in ids)
 
         explicit = {concept for topic in topic_rows for concept in topic["conceptIds"]}
@@ -91,8 +94,9 @@ class Diagrams:
             if not {left, right} <= selected_ids or (kind == "selection" and row["id"] not in scope["relationIds"]):
                 continue
             relation = self.app.content.relation_view(notebook, row)
-            relation["claims"] = [claim for claim in relation["claims"] if (
-                kind == "selection" or allowed(claim["evidenceIds"]) or (claim["origin"] == "user" and {left, right} <= explicit)
+            relation["claims"] = [claim for claim in relation["claims"] if claim["reviewStatus"] != "rejected" and (
+                (kind == "selection" and not claim["evidenceIds"]) or allowed(claim["evidenceIds"])
+                or (claim["origin"] == "user" and {left, right} <= explicit)
             )]
             if relation["claims"]:
                 relations.append(relation)
@@ -102,8 +106,9 @@ class Diagrams:
 
         nodes = []
         for concept in selected:
-            contents = [item for item in concept["contents"] if kind == "selection" or allowed(item["evidenceIds"])
-                        or (item["origin"] == "user" and concept["id"] in explicit)]
+            contents = [item for item in concept["contents"] if not item.get("needsSourceReview")
+                        and item["reviewStatus"] != "rejected" and (kind == "selection" or allowed(item["evidenceIds"])
+                        or (item["origin"] == "user" and concept["id"] in explicit))]
             content = next((item for item in contents if item["id"] == concept.get("preferredContentId")), None)
             content = content or next((item for item in contents if item["lang"] == lang and item["reviewStatus"] == "accepted"), None)
             content = content or next((item for item in contents if item["lang"] == lang), None)
@@ -111,10 +116,10 @@ class Diagrams:
             identifier = concept["id"]
             node = {"id": identifier, "kind": "concept", "conceptId": identifier, "x": 0, "y": 0,
                     "width": 300, "height": 200, "pinned": False, "collapsed": False, "styleToken": "concept",
-                    "label": content["name"] if content else labels(concept["names"], lang),
+                    "label": labels(concept["names"], lang) or (content["name"] if content else ""),
                     "summary": content["summary"] if content else "",
                     "evidenceIds": content["evidenceIds"] if content else [
-                        item for item in concept["mentionEvidenceIds"] if kind == "selection" or allowed([item])
+                        item for item in concept["mentionEvidenceIds"] if allowed([item])
                     ],
                     "contentStatusSnapshot": content["contentStatus"] if content else "mentioned_only",
                     "reviewStatusSnapshot": content["reviewStatus"] if content else "pending"}

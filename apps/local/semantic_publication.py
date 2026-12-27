@@ -8,6 +8,26 @@ from .migrations import validate_semantic_nodes
 from .sources import sha256
 
 
+def concept_snapshot(store, notebook, source):
+    return {row["id"]: (row["revision"], row["names_json"]) for row in store.all("""
+        SELECT c.id,c.revision,c.names_json
+        FROM semantic_sources ss JOIN json_each(ss.nodes_json) node
+        JOIN concepts c ON c.id=json_extract(node.value,'$.id') AND c.notebook_id=ss.notebook_id
+        WHERE ss.notebook_id=? AND ss.source_id=? AND c.status='active'""", notebook, source)}
+
+
+def reconcile_edits(store, notebook, source, snapshot):
+    # Called under the publication BEGIN IMMEDIATE. Re-read only local state.
+    # Never send manual names, notes or summaries to the writer.
+    current = concept_snapshot(store, notebook, source)
+    require(current.keys() == snapshot.keys(), 409, "ANALYSIS_RESTART_REQUIRED",
+            "The source's concepts changed during analysis. Reanalyze the source.")
+    for concept, (revision, names) in current.items():
+        base_revision, base_names = snapshot[concept]
+        if revision != base_revision:
+            study_extraction.record_name_edits(store, notebook, concept, json.loads(base_names), json.loads(names))
+
+
 def publish(extraction, notebook, data, chunks, definitions, notes, by_id, edges, language, previous, complete, candidates):
     store = extraction.store
     revision, source = data["revisionId"], data["sourceId"]
@@ -108,6 +128,7 @@ def publish(extraction, notebook, data, chunks, definitions, notes, by_id, edges
     store.run("""UPDATE concepts SET status='deleted',revision=revision+1
         WHERE notebook_id=? AND status='active' AND preferred_content_id IS NULL AND COALESCE(user_note,'')=''
         AND EXISTS (SELECT 1 FROM study_identity WHERE concept_id=concepts.id)
+        AND NOT EXISTS (SELECT 1 FROM concept_name_edits WHERE concept_id=concepts.id)
         AND NOT EXISTS (SELECT 1 FROM concept_contents WHERE concept_id=concepts.id)
         AND NOT EXISTS (SELECT 1 FROM concept_mentions WHERE concept_id=concepts.id)
         AND NOT EXISTS (SELECT 1 FROM relations WHERE from_concept_id=concepts.id OR to_concept_id=concepts.id)""",

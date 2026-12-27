@@ -8,7 +8,7 @@ from itertools import pairwise
 from time import perf_counter
 
 from . import decision_policy as policy, semantic_decisions as decisions, semantic_graph, semantic_units, study_extraction
-from .semantic_publication import publish
+from .semantic_publication import concept_snapshot, publish, reconcile_edits
 from .contracts import CONTRACTS, AppError, compact, read_contract, require, unique_keys
 from .model_settings import checked_endpoint, compact_writer_supported
 from .provider_transport import retry_delay
@@ -365,6 +365,7 @@ class SemanticAnalysis:
 
     async def run(self, text, chunks):
         started = perf_counter()
+        snapshot = concept_snapshot(self.store, self.notebook, self.data["sourceId"])
         outline, blocked = None, False
         if "structureOptions" in self.data:
             sections, tables = study_extraction.structure(text)
@@ -455,6 +456,7 @@ class SemanticAnalysis:
             self.current()
             previous = self.store.one("SELECT * FROM semantic_sources WHERE source_id=?", self.data["sourceId"])
             if complete or (not self.data.get("replace") and not self.data.get("replacesRevisionId")):
+                reconcile_edits(self.store, self.notebook, self.data["sourceId"], snapshot)
                 publish(self.extraction, self.notebook, self.data, chunks, definitions, by_leader, by_id,
                         edges, language, previous, complete, candidates)
             failures = list(zip(analysis["failedStages"], analysis["errors"]))

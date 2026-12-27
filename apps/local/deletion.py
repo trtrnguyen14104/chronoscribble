@@ -142,7 +142,7 @@ class Deletion:
         """, notebook, identifier, identifier)
         claims = self.ids("""SELECT sc.claim_id FROM study_claims sc
                           WHERE sc.chunk_id IN (SELECT value FROM json_each(?))""", compact(sorted(chunks)))
-        remove_claims(self.store, claims)
+        remove_claims(self.store, claims, deleting_source=True)
         affected = self.remove_evidence(notebook, evidence)
         self.store.run("""
             DELETE FROM study_identity WHERE substr(fingerprint,1,36) IN (SELECT value FROM json_each(?))
@@ -210,6 +210,7 @@ class Deletion:
                 AND NOT EXISTS (SELECT 1 FROM concept_contents WHERE concept_id=concepts.id)
                 AND NOT EXISTS (SELECT 1 FROM concept_mentions WHERE concept_id=concepts.id)
                 AND NOT EXISTS (SELECT 1 FROM concept_aliases WHERE concept_id=concepts.id AND origin='user')
+                AND NOT EXISTS (SELECT 1 FROM concept_name_edits WHERE concept_id=concepts.id)
             """, concept)
             if names and row and not (row["user_note"] or "").strip() and json.loads(row["names_json"]) == names:
                 self.store.run("UPDATE concepts SET names_json='{}',status='deleted',content_status='mentioned_only',"

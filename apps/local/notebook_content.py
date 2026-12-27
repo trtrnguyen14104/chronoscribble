@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from .contracts import Reply, compact, match_revision, new_id, require, stamp
 from .graph import concept_hierarchy, project, resolve_concept
-from . import semantic_topics
+from . import semantic_topics, study_extraction
 
 SEARCH_SOURCES = """
     SELECT s.rowid AS row_id,s.id,s.title,COALESCE(t.text,'') text
@@ -141,15 +141,22 @@ class NotebookContent:
                                       ORDER BY cc.id<>?,cc.origin<>'user',cc.id""",
                                       notebook, concept_id, row["preferred_content_id"] or "",
                                       ):
+            citations = self.store.all("""
+                SELECT ce.evidence_id, (s.active_revision_id IS NOT k.source_revision_id OR s.status<>'ready') stale
+                FROM concept_content_evidence ce
+                JOIN evidence e ON e.id=ce.evidence_id JOIN chunks k ON k.id=e.chunk_id
+                JOIN source_revisions r ON r.id=k.source_revision_id JOIN sources s ON s.id=r.source_id
+                WHERE ce.content_id=? ORDER BY ce.evidence_id""", content["id"])
+            stale = content["origin"] == "extracted" and content["review_status"] == "accepted" and (
+                not citations or any(c["stale"] for c in citations))
             contents.append({
                 "id": content["id"], "lang": content["lang"], "name": content["name"], "summary": content["summary"],
                 "contentStatus": content["content_status"], "origin": content["origin"],
                 "reviewStatus": content["review_status"], **self.review_fields(content),
                 **({"study": {"kind": content["kind"], "level": content["level"], "markdown": content["markdown"]}}
                    if content["kind"] is not None else {}),
-                "evidenceIds": [r[0] for r in self.store.all(
-                    "SELECT evidence_id FROM concept_content_evidence WHERE content_id=? ORDER BY evidence_id", content["id"],
-                )],
+                "evidenceIds": [c["evidence_id"] for c in citations],
+                **({"needsSourceReview": True} if stale else {}),
             })
         return {
             "id": row["id"], "notebookId": notebook, "names": json.loads(row["names_json"]),
@@ -186,6 +193,7 @@ class NotebookContent:
         notebook, concept_id = p["notebookId"], new_id()
         self.store.run("INSERT INTO concepts VALUES (?,?,?,'mentioned_only','active',NULL,NULL,?,1)",
                        concept_id, notebook, compact(data["names"]), data["userNote"])
+        study_extraction.record_name_edits(self.store, notebook, concept_id, {}, data["names"])
         if "mention" in data:
             mention = data["mention"]
             chunk = self.store.one("SELECT text FROM chunks WHERE id=? AND notebook_id=?", mention["chunkId"], notebook)
@@ -209,18 +217,21 @@ class NotebookContent:
         for source in source_ids or []:
             require(self.store.one("SELECT 1 FROM sources WHERE notebook_id=? AND id=? AND status<>'deleted'", notebook, source),
                     404, "NOT_FOUND", "Source not found.")
+        names = data.get("names", before["names"])
+        study_extraction.record_name_edits(self.store, notebook, concept_id, before["names"], names)
         self.store.run("UPDATE concepts SET names_json=?,user_note=?,revision=revision+1 WHERE id=? AND notebook_id=?",
-                       compact(data.get("names", before["names"])), data.get("userNote", before["userNote"]),
+                       compact(names), data.get("userNote", before["userNote"]),
                        concept_id, notebook)
         if "summary" in data:
-            lang = data.get("summaryLang") or next(iter(before["names"]), "vi")
-            name = before["names"].get(lang) or next(iter(before["names"].values()))
+            lang = data.get("summaryLang") or next(iter(names), "vi")
+            name = names.get(lang) or next(iter(names.values()))
             summary = data["summary"].strip()
             require(summary, 422, "INVALID_REQUEST", "Enter a summary before saving.")
             previous = next((item for item in before["contents"] if item["lang"] == lang), None)
             if previous and previous["origin"] == "user":
                 content = previous["id"]
-                self.store.run("UPDATE concept_contents SET summary=?,reviewed_at=? WHERE id=?", summary, stamp(), content)
+                self.store.run("UPDATE concept_contents SET name=?,summary=?,reviewed_at=? WHERE id=?",
+                               name, summary, stamp(), content)
             else:
                 content = new_id()
                 self.store.run("INSERT INTO concept_contents VALUES (?,?,?,?,?,?,'explained','user','accepted','local_owner',?)",

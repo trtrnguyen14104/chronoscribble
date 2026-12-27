@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
-import { all, api, type Concept } from './api';
+import { all, api, ApiError, isCurrentContent, type Concept } from './api';
 import { sourceHref, type SourceLocation } from './source-context';
 import { conceptName, statusLabel } from './i18n';
 import { SourceMarkdown } from './SourceMarkdown';
@@ -160,7 +160,7 @@ export function ConceptKnowledge({
   const [relations, setRelations] = useState<Relation[]>([]),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
-  const [edit, setEdit] = useState<string>();
+  const [edit, setEdit] = useState<{ text: string; revision: number; lang: string }>();
   const c = (vi: string, en: string) => (lang === 'vi' ? vi : en);
   useEffect(() => {
     const controller = new AbortController();
@@ -179,26 +179,28 @@ export function ConceptKnowledge({
     const item = concepts.find((c) => c.id === id);
     return item ? conceptName(item, lang) || id : id;
   };
+  const current = concept.contents.filter(isCurrentContent);
   const preferred =
-    concept.contents.find((item) => item.id === concept.preferredContentId) ??
-    concept.contents.find((item) => item.lang === lang) ??
-    concept.contents[0];
+    current.find((item) => item.id === concept.preferredContentId) ??
+    current.find((item) => item.lang === lang) ??
+    current[0];
   const generated = concept.contents.some((item) => item.study);
   useEffect(() => setEdit(undefined), [concept.id]);
   async function saveSummary() {
-    if (!edit?.trim()) return;
+    if (!edit?.text.trim()) return;
     setBusy(true);
     setError('');
     try {
       await api(`${npath}/concepts/${concept.id}`, {
         method: 'PATCH',
-        revision: concept.revision,
-        body: { summary: edit.trim(), summaryLang: preferred?.lang ?? lang },
+        revision: edit.revision,
+        body: { summary: edit.text.trim(), summaryLang: edit.lang },
       });
       setEdit(undefined);
       onChanged();
     } catch (err) {
       setError((err as Error).message);
+      if (err instanceof ApiError && err.code === 'STALE_VERSION') onChanged();
     } finally {
       setBusy(false);
     }
@@ -212,26 +214,43 @@ export function ConceptKnowledge({
       )}
       <section className="knowledge-content">
         {edit === undefined ? (
-          <button className="secondary" onClick={() => setEdit(preferred?.summary ?? '')}>
+          <button
+            className="secondary"
+            onClick={() =>
+              setEdit({
+                text: preferred?.summary ?? '',
+                revision: concept.revision,
+                lang: preferred?.lang ?? lang,
+              })
+            }
+          >
             {c('Sửa tóm tắt', 'Edit summary')}
           </button>
         ) : (
           <>
             <textarea
               aria-label={c('Tóm tắt', 'Summary')}
-              value={edit}
+              value={edit.text}
+              disabled={busy}
               maxLength={2000}
-              onChange={(event) => setEdit(event.target.value)}
+              onChange={(event) => setEdit({ ...edit, text: event.target.value })}
             />
             <div className="evidence-controls">
               <button
                 className="primary"
-                disabled={busy || !edit.trim()}
+                disabled={busy || !edit.text.trim()}
                 onClick={() => void saveSummary()}
               >
                 {c('Lưu tóm tắt', 'Save summary')}
               </button>
-              <button className="secondary" onClick={() => setEdit(undefined)}>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setEdit(undefined);
+                  setError('');
+                }}
+              >
                 {c('Hủy', 'Cancel')}
               </button>
             </div>
@@ -275,6 +294,14 @@ export function ConceptKnowledge({
                 : statusLabel(lang, content.reviewStatus)}
             </span>
           </header>
+          {content.needsSourceReview && (
+            <p className="notice">
+              {c(
+                'Bản đã duyệt dùng nguồn cũ hoặc thiếu trích dẫn. Hãy đối chiếu với tài liệu hiện tại.',
+                'This approved note cites an earlier version or lacks evidence. Check the current document.',
+              )}
+            </p>
+          )}
           <SourceMarkdown
             value={[content.summary, content.study?.markdown].filter(Boolean).join('\n\n')}
           />

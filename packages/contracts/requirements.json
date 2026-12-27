@@ -143,6 +143,10 @@
         {
           "path": "tests/python/test_semantic_analysis.py",
           "scope": "Partial graph, relationship hops, review of topic groups and approval replay."
+        },
+        {
+          "path": "tests/python/test_semantic_ownership.py",
+          "scope": "Reanalysis preserves reviewed content and identifies superseded citations while retaining the original review."
         }
       ]
     },
@@ -481,6 +485,14 @@
         {
           "path": "tests/ui/application.spec.ts",
           "scope": "Edit and reload a concept note. Relation creation requires a separate check."
+        },
+        {
+          "path": "tests/python/test_semantic_ownership.py",
+          "scope": "Per-language title edits, notes and authored summaries survive concurrent semantic publication."
+        },
+        {
+          "path": "tests/ui/workspace.spec.ts",
+          "scope": "Concurrent note and summary drafts retain their original revision after a refresh."
         }
       ]
     },

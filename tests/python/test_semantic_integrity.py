@@ -1,4 +1,4 @@
-"""Temporary generation-6 workspaces. Every DBxx invariant belongs to PR02."""
+"""Temporary generation-7 workspaces. Every DBxx invariant belongs to PR02."""
 import sqlite3
 import tempfile
 import unittest
@@ -113,8 +113,17 @@ class Integrity(WorkspaceCase):
         self.assertEqual(s.one("SELECT active_revision_id FROM sources WHERE id='a'")[0], 'ra')
         self.assertFalse(s.all('PRAGMA foreign_key_check'))
 
+    def test_name_edit_owner_is_mandatory_and_local(self):
+        s = self.store
+        for values in ((self.n, 'z', 'vi'), (None, 'x', 'en'), (self.n, None, 'en'), (self.n, 'x', None)):
+            with self.subTest(values=values), self.assertRaises(sqlite3.IntegrityError):
+                s.run('INSERT INTO concept_name_edits VALUES (?,?,?)', *values)
+        s.run("INSERT INTO concept_name_edits VALUES (?,'x','vi')", self.n)
+        s.run("DELETE FROM concepts WHERE id='x'")
+        self.assertFalse(s.all('SELECT * FROM concept_name_edits'))
+
     def test_valid_and_missing_controls(self):
-        self.assertEqual(self.store.one('SELECT max(version) FROM schema_migrations')[0], 6)
+        self.assertEqual(self.store.one('SELECT max(version) FROM schema_migrations')[0], 7)
 
     def test_DB01_PR02_revision_belongs_to_source(self):
         self.assertFalse(self.mismatch)

@@ -1,6 +1,6 @@
 # Chronoscribble runtime v0.2
 
-The Windows alpha serves React and the local API from one Python process. This runtime specification is 0.2. The API remains under `/api/v1`, the SQLite baseline is 2 with migration ledger version 6, and the portable ZIP format is 2. The v0.1 bundle remains the provisional product target and source of requirement IDs. [Runtime OpenAPI](../packages/contracts/openapi.json) · [v0.1 requirements](../packages/contracts/requirements.json).
+The Windows alpha serves React and the local API from one Python process. This runtime specification is 0.2. The API remains under `/api/v1`, the SQLite baseline is 2 with migration ledger version 7, and the portable ZIP format is 2. The v0.1 bundle remains the provisional product target and source of requirement IDs. [Runtime OpenAPI](../packages/contracts/openapi.json) · [v0.1 requirements](../packages/contracts/requirements.json).
 
 ## Local workflow
 
@@ -41,7 +41,13 @@ Migration 5 adds a local cache for E5 vectors and preserves the previous TypeSaf
 
 Migration 6 binds each semantic revision to its source and notebook, and both endpoints of a semantic topic link to the topic's notebook. Publication, migration, backup and restore also check the concept IDs inside semantic node maps. [Current DDL](../packages/contracts/semantic-storage.sql) · [Legacy table definitions for recognition only](../packages/contracts/semantic-ownership-v5.sql).
 
-Opening a recognized older workspace validates ownership before rebuilding either table. Invalid references stop the upgrade with the table and row number. Keep the original workspace and its blobs together for recovery. Valid upgrades save a private `workspace.before-migration-6-*.sqlite` snapshot before replacing the tables in one transaction. A failed transaction leaves the old generation in place. Restore upgrades the staged copy before switching workspaces. Preserve an original ZIP for older binaries, which cannot open generation 6.
+Opening a recognized older workspace validates ownership before rebuilding either table. Invalid references stop the upgrade with the table and row number. Keep the original workspace and its blobs together for recovery. Valid upgrades save a private `workspace.before-migration-7-*.sqlite` snapshot before replacing the tables in one transaction. A failed transaction leaves the old generation in place. Restore upgrades the staged copy before switching workspaces. Preserve an original ZIP for older binaries, which cannot open generation 7.
+
+Migration 7 records edited concept names by notebook, concept and language. These markers contain no title text. Editing or removing one translation protects that translation on reanalysis. Notes and authored summaries are independent. On upgrade an existing name remains eligible for automatic refresh only when exactly one content row in its language exists and is a matching pending extraction. Earlier versions did not record removed translations or edits identical to the original draft. Those edits cannot be inferred reliably.
+
+Semantic publication checks the active source and compares concept revisions within one write transaction. Changed names are protected and the worker uses current notes, preferred content and review decisions. A changed set of active concepts requires a new analysis. The editor retains the original revision with each draft. A stale save returns HTTP 409 and keeps the unsaved text available for comparison.
+
+Cleanup preserves reviewed content and claims. An accepted extraction with missing or superseded citations keeps its review and returns the optional `needsSourceReview` flag. Inspect the original in the detail view. Its summary is excluded from current previews and new diagrams. Explicit source deletion still purges source-derived material.
 
 ## Contract and release evidence
 

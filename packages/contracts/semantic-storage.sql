@@ -32,3 +32,11 @@ CREATE TABLE semantic_embeddings (
     vector BLOB NOT NULL CHECK(typeof(vector)='blob' AND length(vector)=1536),
     PRIMARY KEY(revision_id, text_hash)
 ) WITHOUT ROWID;
+
+CREATE TABLE concept_name_edits (
+    notebook_id TEXT NOT NULL,
+    concept_id TEXT NOT NULL,
+    lang TEXT NOT NULL CHECK(lang IN ('vi','en')),
+    PRIMARY KEY(concept_id,lang),
+    FOREIGN KEY(notebook_id,concept_id) REFERENCES concepts(notebook_id,id) ON DELETE CASCADE
+) WITHOUT ROWID;

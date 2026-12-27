@@ -20,7 +20,14 @@ import type {
   GraphNode,
   KnowledgeGraphView,
 } from '../../../packages/contracts/knowledge-graph.ts';
-import { api, type Concept, type Preferences, type Source, type Topic } from './api';
+import {
+  api,
+  isCurrentContent,
+  type Concept,
+  type Preferences,
+  type Source,
+  type Topic,
+} from './api';
 import { sourceHref, type SourceLocation } from './source-context';
 import { SourceAnalysisBadge } from './SourceAnalysis';
 import { SourceMarkdown, SourceReading } from './SourceMarkdown';
@@ -42,10 +49,8 @@ const normalizeSearch = (value: string) =>
   value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
 
 function notePreview(note?: Concept) {
-  const preferred = note?.contents.find(
-    (content) => content.id === note.preferredContentId && content.reviewStatus !== 'rejected',
-  );
-  const content = preferred ?? note?.contents.find((item) => item.reviewStatus !== 'rejected');
+  const current = note?.contents.filter(isCurrentContent);
+  const content = current?.find((item) => item.id === note?.preferredContentId) ?? current?.[0];
   const parts = [content?.summary, content?.study?.markdown].map((value) => value?.trim());
   return [...new Set(parts.filter(Boolean))].join('\n\n') || note?.userNote || '';
 }

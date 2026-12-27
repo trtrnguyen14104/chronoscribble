@@ -26,9 +26,20 @@ def resolve_concept(store, notebook_id, concept_id):
         concept_id = row["merged_into_concept_id"]
 
 
+# Keep the previous graph visible until its replacement has completed.
+VISIBLE_REVISION = """(s.active_revision_id=k.source_revision_id OR EXISTS (
+              SELECT 1 FROM jobs j WHERE j.id=(
+                  SELECT last.id FROM jobs last WHERE last.notebook_id=s.notebook_id AND last.kind='extract'
+                  AND json_extract(last.input_json,'$.revisionId')=s.active_revision_id
+                  ORDER BY last.rowid DESC LIMIT 1
+              ) AND json_extract(j.input_json,'$.replacesRevisionId')=k.source_revision_id
+                AND COALESCE(json_extract(j.result_json,'$.complete'),0)=0
+          ))"""
+
+
 def concept_hierarchy(store, notebook_id, anchors=None):
     concept_sources = defaultdict(list)
-    for row in store.all("""
+    for row in store.all(f"""
         SELECT cc.concept_id,s.id AS source_id,k.source_revision_id,MIN(k.source_start+e.start_cp) AS position
         FROM concept_contents cc
         JOIN concepts c ON c.id=cc.concept_id AND c.notebook_id=cc.notebook_id AND c.status='active'
@@ -40,14 +51,7 @@ def concept_hierarchy(store, notebook_id, anchors=None):
         WHERE cc.notebook_id=? AND cc.review_status<>'rejected' AND e.review_status<>'rejected' AND s.status='ready'
           AND ((cc.review_status='accepted' AND e.review_status='accepted') OR
               (e.match_status='exact' AND EXISTS (SELECT 1 FROM study_content x WHERE x.content_id=cc.id)))
-          AND (s.active_revision_id=k.source_revision_id OR EXISTS (
-              SELECT 1 FROM jobs j WHERE j.id=(
-                  SELECT last.id FROM jobs last WHERE last.notebook_id=s.notebook_id AND last.kind='extract'
-                  AND json_extract(last.input_json,'$.revisionId')=s.active_revision_id
-                  ORDER BY last.rowid DESC LIMIT 1
-              ) AND json_extract(j.input_json,'$.replacesRevisionId')=k.source_revision_id
-                AND COALESCE(json_extract(j.result_json,'$.complete'),0)=0
-          ))
+          AND {VISIBLE_REVISION}
         GROUP BY cc.concept_id,s.id,k.source_revision_id
         ORDER BY s.title,s.id,revision.ordinal DESC
     """, notebook_id):
@@ -57,7 +61,7 @@ def concept_hierarchy(store, notebook_id, anchors=None):
             if anchors is not None:
                 anchors[row["concept_id"], row["source_id"]] = (row["source_revision_id"], row["position"])
 
-    relations = store.all("""
+    relations = store.all(f"""
         SELECT r.id,r.from_concept_id,r.to_concept_id,COALESCE(MAX(sr.type),MAX(sc.type),r.type) AS type,r.labels_json,
         MAX(CASE WHEN c.origin<>'inferred' AND c.review_status='accepted' THEN 3
             WHEN sc.structural=1 THEN 3
@@ -70,7 +74,13 @@ def concept_hierarchy(store, notebook_id, anchors=None):
         LEFT JOIN semantic_relations sr ON sr.claim_id=c.id
         JOIN concepts f ON f.id=r.from_concept_id AND f.notebook_id=r.notebook_id AND f.status='active'
         JOIN concepts t ON t.id=r.to_concept_id AND t.notebook_id=r.notebook_id AND t.status='active'
-        WHERE r.notebook_id=? AND c.review_status<>'rejected' GROUP BY r.id ORDER BY strength DESC,r.id
+        WHERE r.notebook_id=? AND c.review_status<>'rejected'
+          AND (sc.claim_id IS NULL OR c.origin='user' OR EXISTS (
+              SELECT 1 FROM chunks k JOIN source_revisions rev ON rev.id=k.source_revision_id
+              JOIN sources s ON s.id=rev.source_id AND s.notebook_id=r.notebook_id
+              WHERE k.id=sc.chunk_id AND s.status='ready' AND {VISIBLE_REVISION}
+          ))
+        GROUP BY r.id ORDER BY strength DESC,r.id
     """, notebook_id)
     concept_parents = {}
     for row in relations:

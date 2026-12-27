@@ -1,4 +1,4 @@
-"""Generation 6 safety checks. All SQLite and ZIP changes stay in temporary roots."""
+"""Generation 6 and 7 safety checks. SQLite and ZIP changes stay in temporary roots."""
 import json
 import sqlite3
 import subprocess
@@ -21,6 +21,39 @@ NODES = compact({"leader": {"kind": "idea", "id": "x", "ranges": [[0, 5]]}})
 
 
 class CurrentOwnership(WorkspaceCase):
+    def test_generation_six_backfills_only_ambiguous_or_edited_titles(self):
+        s = self.store
+        with s.transaction():
+            s.run("DROP TABLE concept_name_edits")
+            s.run("DELETE FROM schema_migrations WHERE version=7")
+            s.run("UPDATE concepts SET names_json=? WHERE id='x'", compact({'vi':'Edited', 'en':'Draft'}))
+            for lang in ('en', 'vi'):
+                s.run("""INSERT INTO concept_contents VALUES (?,?,'x',?,'Draft','Text','explained',
+                      'extracted','pending',NULL,NULL)""", lang, self.n, lang)
+            s.run("UPDATE concepts SET names_json=? WHERE id='y'", compact({'en':'Unclear'}))
+        self.assertEqual(migrations.schema_generation(s.db), 6)
+        before_dump = list(s.db.iterdump())
+
+        def fail_before_ledger():
+            self.assertTrue(s.one("SELECT 1 FROM concept_name_edits WHERE concept_id='x' AND lang='vi'"))
+            raise OSError("stop after backfill")
+
+        with patch.object(migrations, "stamp", fail_before_ledger), self.assertRaisesRegex(OSError, "backfill"):
+            with s.transaction():
+                migrations.migrate(s.db)
+        self.assertEqual(migrations.schema_generation(s.db), 6)
+        self.assertEqual(list(s.db.iterdump()), before_dump)
+        s.close()
+        for _ in range(2):
+            with closing(Workspace(s.root)) as upgraded:
+                self.assertEqual(migrations.schema_generation(upgraded.db), 7)
+                self.assertEqual([tuple(row) for row in upgraded.all(
+                    "SELECT concept_id,lang FROM concept_name_edits ORDER BY concept_id")],
+                    [('x', 'vi'), ('y', 'en')])
+        snapshot, = s.root.glob("workspace.before-migration-7-*.sqlite")
+        with closing(sqlite3.connect(snapshot)) as before:
+            self.assertEqual(migrations.schema_generation(before), 6)
+
     def test_publication_rolls_back_foreign_concept_in_node_map(self):
         s = self.store
         s.run("INSERT INTO semantic_sources VALUES (?,'a','ra',?)", self.n, NODES)
@@ -56,7 +89,8 @@ class Upgrade(WorkspaceCase):
             for table, ddl in migrations.legacy_ownership().items():
                 s.run(f"DROP TABLE {table}")
                 s.run(ddl)
-            s.run("DELETE FROM schema_migrations WHERE version=6")
+            s.run("DROP TABLE concept_name_edits")
+            s.run("DELETE FROM schema_migrations WHERE version>=6")
             s.run("INSERT INTO semantic_sources VALUES ('a','ra',?)", NODES)
             s.run("INSERT INTO semantic_topic_links VALUES ('t','x','y','accepted')")
             s.run("UPDATE source_revisions SET content_hash=?", sha256("Alpha"))
@@ -76,7 +110,7 @@ class Upgrade(WorkspaceCase):
             self.assertFalse(db.execute("PRAGMA foreign_key_check").fetchall())
 
     def check_upgraded(self, store, *, cached=True):
-        self.assertEqual(migrations.schema_generation(store.db), 6)
+        self.assertEqual(migrations.schema_generation(store.db), 7)
         self.assertEqual(tuple(store.one("SELECT * FROM semantic_sources")), (self.n, 'a', 'ra', NODES))
         self.assertEqual(tuple(store.one("SELECT * FROM semantic_topic_links")), (self.n, 't', 'x', 'y', 'accepted'))
         self.assertEqual(store.one("SELECT count(*) FROM semantic_embeddings")[0], int(cached))
@@ -90,7 +124,7 @@ class Upgrade(WorkspaceCase):
             with closing(Workspace(self.root)) as s:
                 self.check_upgraded(s)
                 self.assertIsNone(s.meta("classifier_connection"))
-        before, = self.root.glob("workspace.before-migration-6-*.sqlite")
+        before, = self.root.glob("workspace.before-migration-7-*.sqlite")
         self.check_legacy(before)
 
     def test_invalid_legacy_ownership_is_rejected_without_changes(self):
@@ -166,7 +200,7 @@ Workspace(sys.argv[1])
 
     def test_stage_legacy_then_current_portable_backup(self):
         original = self.root
-        for generation in (5, 6):
+        for generation in (5, 7):
             archive = self.root / f"backup-{generation}.zip"
             stage = self.root / f"stage-{generation}"
             stage.mkdir()
@@ -174,6 +208,10 @@ Workspace(sys.argv[1])
             stage_archive(archive, stage)
             with closing(Workspace(stage)) as restored:
                 self.check_upgraded(restored, cached=False)
+                if generation == 5:
+                    restored.run("INSERT INTO concept_name_edits VALUES (?,'x','vi')", self.n)
+                else:
+                    self.assertTrue(restored.one("SELECT 1 FROM concept_name_edits WHERE concept_id='x' AND lang='vi'"))
             self.assertFalse(list(stage.glob("workspace.before-migration-*.sqlite")))
             original = stage
         self.check_legacy(self.path)

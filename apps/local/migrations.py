@@ -14,7 +14,7 @@ STUDY_TABLES = {"study_content", "study_claims", "study_chunks", "study_identity
 USAGE_TABLES = {"jev_usage"}
 SEMANTIC_TABLES = {"semantic_sources", "semantic_relations", "semantic_topic_links"}
 CACHE_TABLES = {"semantic_embeddings"}
-LATEST = 6
+LATEST = 7
 SCHEMA = "SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'"
 SQL_TOKEN = re.compile(r"""'(?:''|[^'])*'|"(?:""|[^"])*"|\w+|[^\s]""")
 
@@ -62,16 +62,21 @@ def schema_generation(db, *, allow_missing_extensions=False):
         versions = [row[0] for row in db.execute("SELECT version FROM schema_migrations ORDER BY version")]
         require(old == (legacy.keys() - missing if versions and versions[-1] < 6 else set()),
                 422, "UNSUPPORTED_SCHEMA", "Semantic storage does not match the migration history.")
+        if versions and versions[-1] < 7:
+            require("concept_name_edits" in missing, 422, "UNSUPPORTED_SCHEMA",
+                    "Name ownership does not match the migration history.")
+            missing.remove("concept_name_edits")
         require((versions == [1] and missing <= STUDY_TABLES | USAGE_TABLES | SEMANTIC_TABLES | CACHE_TABLES)
                 or (versions == [1, 2] and missing <= USAGE_TABLES | SEMANTIC_TABLES | CACHE_TABLES)
                 or (versions == [1, 2, 3] and missing <= SEMANTIC_TABLES | CACHE_TABLES)
                 or (versions == [1, 2, 3, 4] and missing <= CACHE_TABLES)
                 or (versions == [1, 2, 3, 4, 5] and not missing)
+                or (versions == [1, 2, 3, 4, 5, 6] and not missing)
                 or (versions == list(range(1, LATEST + 1)) and not missing),
                 422, "UNSUPPORTED_SCHEMA", "This workspace migration history is unsupported.")
         return versions[-1]
     optional = ({extension["name"] for extension in extensions()} if allow_missing_extensions
-                else OPTIONAL | STUDY_TABLES | USAGE_TABLES | SEMANTIC_TABLES | CACHE_TABLES)
+                else OPTIONAL | STUDY_TABLES | USAGE_TABLES | SEMANTIC_TABLES | CACHE_TABLES | {"concept_name_edits"})
     require(missing <= optional | {"schema_migrations"}, 422, "UNSUPPORTED_SCHEMA",
             "This workspace is missing required storage tables.")
     return 0
@@ -169,6 +174,15 @@ def migrate(db, *, database=None):
             db.execute(extension["sql"])
         elif name in legacy_ownership() and previous[name] != known_schema()[name]:
             rebuild_ownership(db, name, extension["sql"])
+    if "concept_name_edits" not in previous:
+        # Only an unambiguous, unchanged pending draft may still be renamed by AI.
+        db.execute("""INSERT INTO concept_name_edits(notebook_id,concept_id,lang)
+            SELECT c.notebook_id,c.id,n.key FROM concepts c JOIN json_each(c.names_json) n
+            LEFT JOIN concept_contents cc ON cc.concept_id=c.id AND cc.lang=n.key
+            WHERE n.key IN ('vi','en') AND c.status='active'
+            GROUP BY c.id,n.key
+            HAVING COUNT(cc.id)<>1 OR MAX(CASE WHEN cc.origin='extracted' AND cc.review_status='pending'
+                         AND cc.name=n.value THEN 1 ELSE 0 END)=0""")
     require(not db.execute("PRAGMA foreign_key_check").fetchone(), 422,
             "INVALID_DATABASE", "The migrated workspace failed its foreign key check.")
     # Before migration 5 the default alias was implicit even for saved Jev keys.

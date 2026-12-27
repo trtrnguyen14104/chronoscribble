@@ -22,6 +22,57 @@ async function topicCreator(page: Page, origin: string) {
   };
 }
 
+test('a refresh cannot silently rebase a note or summary over another edit', async ({
+  page,
+  app,
+}) => {
+  await page.goto(app.launchUrl);
+  await page.getByRole('button', { name: 'New notebook' }).first().click();
+  await page.getByLabel('Name', { exact: true }).fill('Concurrent edits');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByRole('heading', { name: 'Start with a document' }).waitFor();
+  const root = new URL(page.url()).hash;
+  const csrf = await page.evaluate(() => sessionStorage.getItem('chronoscribble-csrf') ?? '');
+  const headers = { Origin: app.origin, 'X-CSRF-Token': csrf };
+  const url = app.origin + '/api/v1/notebooks/' + root.split('/')[2] + '/concepts';
+  const created = await page.request.post(url, {
+    headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
+    data: { names: { en: 'Alpha' }, contentStatus: 'mentioned_only', userNote: 'Original' },
+  });
+  expect(created.status()).toBe(201);
+  const { id, revision } = await created.json();
+  await page.goto(app.origin + '/' + root + '/c/' + id);
+  await page.reload();
+  await page.getByText('Edit note', { exact: true }).click();
+  const note = page.getByRole('textbox', { name: 'Your notes', exact: true });
+  await note.fill('My draft');
+  await page.getByText('Review sources and manage concept', { exact: true }).click();
+  await page.getByRole('button', { name: 'Edit summary' }).click();
+  const summary = page.getByRole('textbox', { name: 'Summary', exact: true });
+  await summary.fill('Draft summary');
+  const other = await page.request.patch(url + '/' + id, {
+    headers: { ...headers, 'If-Match': '"' + revision + '"' },
+    data: { userNote: 'New note', summary: 'New summary', summaryLang: 'en' },
+  });
+  expect(other.status()).toBe(200);
+  for (const name of ['Save changes', 'Save summary', 'Save changes']) {
+    const response = page.waitForResponse(
+      (r) => r.url() === url + '/' + id && r.request().method() === 'PATCH',
+    );
+    await page.getByRole('button', { name, exact: true }).click();
+    expect((await response).status()).toBe(409);
+    await expect(page.locator('.knowledge-personal')).toContainText('New note');
+    await expect(note).toHaveValue('My draft');
+    await expect(summary).toHaveValue('Draft summary');
+  }
+  await page.getByRole('button', { name: 'Discard draft and use latest note' }).click();
+  await page.getByText('Edit note', { exact: true }).click();
+  await expect(note).toHaveValue('New note');
+  const latest = await (await page.request.get(url + '/' + id, { headers })).json();
+  expect(latest.userNote).toBe('New note');
+  expect(latest.contents[0].summary).toBe('New summary');
+});
+
 test('Vietnamese concept accents and review counts fit the graph controls', async ({
   page,
   app,

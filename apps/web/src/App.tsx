@@ -4,6 +4,7 @@ import {
   api,
   ApiError,
   bootstrap,
+  isCurrentContent,
   uploadContent,
   type Chunk,
   type Concept,
@@ -61,7 +62,7 @@ const routeValue = () => (location.hash.startsWith('#/') ? location.hash.slice(1
 const navigate = (route: string) => {
   location.hash = route;
 };
-const conceptDrafts = new Map<string, string>();
+const conceptDrafts = new Map<string, { text: string; revision: number }>();
 type T = ReturnType<typeof translate>;
 type DeleteTarget = { kind: 'notebook'; item: Notebook } | { kind: 'source'; item: Source };
 type Selection = { chunkId: string; start: number; end: number; text: string };
@@ -2001,10 +2002,10 @@ function Reader({
                   : lookup.candidateConceptIds
                 ).map((conceptId) => {
                   const item = concepts.find((concept) => concept.id === conceptId);
-                  const summary =
-                    item &&
-                    (item.contents.find((content) => content.lang === lang) ?? item.contents[0])
-                      ?.summary;
+                  const current = item?.contents.filter(isCurrentContent);
+                  const summary = (
+                    current?.find((content) => content.lang === lang) ?? current?.[0]
+                  )?.summary;
                   const hint = summary || item?.userNote || t('mentioned');
                   return item ? (
                     <button
@@ -2085,7 +2086,7 @@ function ConceptDetails({
 }) {
   const selected = concepts.find((c) => c.id === selectedId),
     [note, setNote] = useState(
-      (selectedId && conceptDrafts.get(selectedId)) ?? selected?.userNote ?? '',
+      (selectedId && conceptDrafts.get(selectedId)?.text) ?? selected?.userNote ?? '',
     ),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -2095,7 +2096,9 @@ function ConceptDetails({
   useEffect(() => {
     if (!selected) return;
     setSavedNote(selected.userNote);
-    setNote(conceptDrafts.get(selected.id) ?? selected.userNote);
+    const draft = conceptDrafts.get(selected.id);
+    if (draft?.text === selected.userNote) conceptDrafts.delete(selected.id);
+    setNote(draft?.text ?? selected.userNote);
   }, [selected?.id, selected?.userNote]);
   useEffect(() => {
     if (!selectedId || selected) return;
@@ -2177,15 +2180,17 @@ function ConceptDetails({
                 try {
                   await api(`${npath}/concepts/${selected.id}`, {
                     method: 'PATCH',
-                    revision: selected.revision,
+                    revision: conceptDrafts.get(selected.id)?.revision ?? selected.revision,
                     body: { userNote: note },
                   });
                   setSavedNote(note);
+                  setError('');
                   conceptDrafts.delete(selected.id);
                   refresh();
                   onSaved();
                 } catch (e) {
                   setError((e as Error).message);
+                  if (e instanceof ApiError && e.code === 'STALE_VERSION') refresh();
                 } finally {
                   setBusy(false);
                 }
@@ -2194,19 +2199,44 @@ function ConceptDetails({
               <label>
                 {t('note')}
                 <textarea
+                  disabled={busy}
                   rows={12}
                   placeholder={t('noteHint')}
                   maxLength={20000}
                   value={note}
                   onChange={(e) => {
                     setNote(e.target.value);
-                    conceptDrafts.set(selected.id, e.target.value);
+                    if (e.target.value === savedNote) {
+                      conceptDrafts.delete(selected.id);
+                      setError('');
+                    } else {
+                      conceptDrafts.set(selected.id, {
+                        text: e.target.value,
+                        revision: conceptDrafts.get(selected.id)?.revision ?? selected.revision,
+                      });
+                    }
                   }}
                 />
               </label>
               {error && <ErrorNotice message={error} />}
               <div className="editor-footer">
                 <span>{t(dirty ? 'draft' : 'saved')}</span>
+                {dirty && conceptDrafts.get(selected.id)?.revision !== selected.revision && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      conceptDrafts.delete(selected.id);
+                      setNote(selected.userNote);
+                      setError('');
+                    }}
+                  >
+                    {lang === 'vi'
+                      ? 'Bỏ bản nháp và dùng bản mới nhất'
+                      : 'Discard draft and use latest note'}
+                  </button>
+                )}
                 <button className="primary" disabled={!dirty || busy}>
                   {busy ? t('saving') : t('save')}
                   <Icon name="check" size={15} />

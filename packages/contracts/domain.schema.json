@@ -630,6 +630,10 @@
             "explained"
           ]
         },
+        "needsSourceReview": {
+          "type": "boolean",
+          "description": "An accepted extraction has missing or superseded source evidence. Its original review is retained."
+        },
         "study": {
           "type": "object",
           "required": [

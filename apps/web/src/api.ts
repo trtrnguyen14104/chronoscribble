@@ -44,10 +44,14 @@ export interface Concept {
     summary: string;
     origin: string;
     reviewStatus: string;
+    needsSourceReview?: boolean;
     evidenceIds: string[];
     study?: { kind: string; level: number; markdown: string };
   }[];
   aliases: { text: string; lang?: string; accepted: boolean }[];
+}
+export function isCurrentContent(content: Concept['contents'][number]) {
+  return !content.needsSourceReview && content.reviewStatus !== 'rejected';
 }
 export interface Chunk {
   id: string;
