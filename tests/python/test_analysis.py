@@ -16,7 +16,7 @@ from aiohttp import ClientSession, web
 from apps.local.backup import create_archive, write_zip
 from apps.local.contracts import Api, AppError, ROOT, compact, read_contract
 from apps.local.extraction import check_chunk, omit_exact_overlap
-from apps.local.server import serve
+from provider_fixture import serve
 from apps.local.workspace import Workspace
 from test_local_backend import authenticate, request
 
@@ -60,7 +60,7 @@ async def provider(extract, *, extraction_payloads=None, classify=None, usage=No
         await runner.cleanup()
 
 
-async def consent(client, app, headers, endpoint, *, options=None, classifier_error=None):
+async def consent(client, app, headers, endpoint, *, options=None):
     path = "/settings/model"
     fixture = {"provider": "openai_compatible", "model": "fixture", "preset": "custom",
                "baseUrl": endpoint, "allowInsecure": False, "useJev": False, "autoAnalyze": False,
@@ -68,13 +68,14 @@ async def consent(client, app, headers, endpoint, *, options=None, classifier_er
     old, _ = await request(client, app, "GET", path, headers=headers)
     saved, _ = await request(client, app, "PATCH", path, headers={**headers, "If-Match": f'"{old["revision"]}"'},
                              json=fixture)
+    fixture.pop("apiKey", None)
     fixture.pop("jevKey", None)
     denied, _ = await request(client, app, "PATCH", path, expected=409,
                               headers={**headers, "If-Match": f'"{saved["revision"]}"'},
                               json={**fixture, "autoAnalyze": True})
     assert denied["code"] == "MODEL_TEST_REQUIRED"
     probe, _ = await request(client, app, "POST", f"{path}/test", headers=headers)
-    assert probe.get("classifierError") == classifier_error, probe
+    assert "classifierError" not in probe, probe
     verified, _ = await request(client, app, "PATCH", path, headers={**headers, "If-Match": f'"{saved["revision"]}"'},
                                 json={**fixture, "autoAnalyze": True})
     return fixture, verified
@@ -121,6 +122,12 @@ def study_report(legacy):
 
 
 class AnalysisTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        # These fixtures exercise the historical heading-based wire contract.
+        legacy = patch("apps.local.extraction.Extraction.semantic_engine", return_value=None)
+        legacy.start()
+        self.addCleanup(legacy.stop)
+
     async def test_structure_requires_explicit_permission_and_publishes_anchored_drafts(self):
         calls = []
         mode = {"available": True}
@@ -493,7 +500,10 @@ class AnalysisTests(unittest.IsolatedAsyncioTestCase):
                 store.run("INSERT INTO model_usage (provider,model,input_tokens,output_tokens,requests,unreported) "
                           "VALUES ('openai','old-model',10,4,1,0)")
                 store.run("DROP TABLE jev_usage")
-                store.run("DELETE FROM schema_migrations WHERE version=3")
+                store.run("DROP TABLE concept_name_edits")
+                store.run("DELETE FROM schema_migrations WHERE version>=3")
+                for name in ("semantic_sources", "semantic_relations", "semantic_topic_links"):
+                    store.run(f"DROP TABLE {name}")
             usage = {"prompt_tokens": 12, "completion_tokens": 3}
             async with provider(extract, classify=classify, usage=usage) as base, serve(root, 0) as app, ClientSession() as client:
                 auth = await authenticate(client, app)
@@ -584,7 +594,7 @@ class AnalysisTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(request.headers.get("Authorization"), "Bearer classifier-fixture")
             payload = await request.json()
             if "check" in payload["questions"]:
-                return web.Response(status=503)
+                return web.json_response({"answers": {"check": {"noul": 1.0}}})
             events.append(("jev", payload))
             if mode == "offline":
                 return web.Response(status=503)
@@ -603,8 +613,7 @@ class AnalysisTests(unittest.IsolatedAsyncioTestCase):
                 options = {"useJev": True, "jevKey": "classifier-fixture",
                            "classifierConnection": {"preset": "custom", "baseUrl": endpoint,
                                                     "path": "/systemone", "model": "fixture-jev"}}
-                _, settings = await consent(client, app, auth, endpoint, options=options,
-                                            classifier_error="MODEL_PROVIDER_BUSY")
+                _, settings = await consent(client, app, auth, endpoint, options=options)
                 self.assertTrue(settings["verified"] and settings["autoAnalyze"] and settings["useJev"])
                 no_topics = await add_source(client, app, auth, prefix, text)
                 job = await analyze(client, app, auth, prefix, no_topics)

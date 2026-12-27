@@ -108,17 +108,27 @@
     },
     {
       "id": "FR-06",
-      "title": "Extract study notes through the selected model with bounded content and transport retries",
+      "title": "Derive ideas, boundaries and typed relations from validated source-unit decisions",
       "phase": "P1",
       "module": "Extraction",
       "workPackage": "WP-04",
       "acceptanceTest": "T-06",
       "sourceStatus": "baseline_specification",
-      "coverage": "specified_not_implemented"
+      "coverage": "partial",
+      "evidence": [
+        {
+          "path": "tests/python/test_semantic_analysis.py",
+          "scope": "Provider fixtures for both engines, exclusive source ownership, conflict rejection and resumable partial publication."
+        },
+        {
+          "path": "tests/python/test_semantic_contracts.py",
+          "scope": "Selected probabilities, optional provider confidence, calibration, ranking and checkpoint compatibility."
+        }
+      ]
     },
     {
       "id": "FR-07",
-      "title": "Publish validated study notes as drafts with anchored quotations",
+      "title": "Publish anchored draft ideas with visible coverage, typed relations and topic review",
       "phase": "P1",
       "module": "Knowledge",
       "workPackage": "WP-05",
@@ -133,6 +143,18 @@
         {
           "path": "tests/python/test_analysis.py",
           "scope": "Explicit draft-outline opt-in, exact source anchors, validated candidate quotes, and preserved prior evidence when the classifier fails."
+        },
+        {
+          "path": "tests/python/test_semantic_analysis.py",
+          "scope": "Partial graph, relationship hops, review of topic groups and approval replay."
+        },
+        {
+          "path": "tests/python/test_semantic_ownership.py",
+          "scope": "Reanalysis preserves reviewed content and identifies superseded citations while retaining the original review."
+        },
+        {
+          "path": "tests/python/test_semantic_review.py",
+          "scope": "Published claim references and decision provenance survive an unsuccessful replacement and switch on successful retry."
         }
       ]
     },
@@ -349,6 +371,10 @@
         {
           "path": "tests/python/test_local_backend.py",
           "scope": "Check ZIP, hashes, staging, confirmation token, restore to another workspace, and rollback. The compatibility matrix remains open."
+        },
+        {
+          "path": "tests/python/test_semantic_migration.py",
+          "scope": "Stage generation 5 and 6 ZIPs and reject inconsistent semantic ownership even when archive hashes match."
         }
       ]
     },
@@ -467,6 +493,14 @@
         {
           "path": "tests/ui/application.spec.ts",
           "scope": "Edit and reload a concept note. Relation creation requires a separate check."
+        },
+        {
+          "path": "tests/python/test_semantic_ownership.py",
+          "scope": "Per-language title edits, notes and authored summaries survive concurrent semantic publication."
+        },
+        {
+          "path": "tests/ui/workspace.spec.ts",
+          "scope": "Concurrent note and summary drafts retain their original revision after a refresh."
         }
       ]
     },
@@ -615,6 +649,10 @@
         {
           "path": "tests/python/test_local_backend.py",
           "scope": "Restore into a new workspace, preserve notebook IDs and original bytes, reopen, and verify foreign keys. Scenes and cross-machine restore need additional checks."
+        },
+        {
+          "path": "tests/python/test_semantic_migration.py",
+          "scope": "Check source and revision IDs, node maps and accepted topic links across upgrade and portable restore."
         }
       ]
     },
@@ -663,6 +701,14 @@
         {
           "path": "tests/python/test_local_backend.py",
           "scope": "Reopen SQLite v2 and restore a same-format archive in Python. Legacy import coverage remains open."
+        },
+        {
+          "path": "tests/python/test_semantic_integrity.py",
+          "scope": "Check required ownership fields, notebook-scoped foreign keys, updates, cascades and deferred rollback."
+        },
+        {
+          "path": "tests/python/test_semantic_migration.py",
+          "scope": "Exercise generation 6 upgrade, snapshot, invalid legacy data, transaction failure and interruption between table rebuilds."
         }
       ]
     },

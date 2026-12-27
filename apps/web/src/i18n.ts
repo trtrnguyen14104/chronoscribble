@@ -1,4 +1,10 @@
 import type { GraphEdge } from '../../../packages/contracts/knowledge-graph.ts';
+import type { Concept } from './api';
+
+// Compose accents in display labels only. Source text and citation offsets stay intact.
+export function conceptName({ names }: Concept, lang: string) {
+  return (names[lang === 'vi' ? 'vi' : 'en'] ?? names.vi ?? names.en ?? '').normalize('NFC');
+}
 
 const copy = {
   review: ['Duyệt tri thức', 'Knowledge review'],

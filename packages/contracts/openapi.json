@@ -3755,6 +3755,24 @@
               ],
               "default": "limited"
             }
+          },
+          {
+            "name": "browse",
+            "in": "query",
+            "description": "Opt into presentation groups for wide branches. Pass overview or the returned section ID to browse its members. Stale IDs return the overview.",
+            "schema": { "type": "string", "pattern": "^(overview|section:[a-f0-9]{24})$" }
+          },
+          {
+            "name": "drafts",
+            "in": "query",
+            "description": "Filter before grouping in browse mode.",
+            "schema": { "enum": ["hide", "show"] }
+          },
+          {
+            "name": "hops",
+            "in": "query",
+            "description": "For a concept, traverse incoming and outgoing relations within this many hops.",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 3 }
           }
         ],
         "responses": {
@@ -3787,6 +3805,8 @@
                       "required": ["id", "kind", "label"],
                       "additionalProperties": false
                     },
+                    "sectionLabel": { "type": "string" },
+                    "scopeNodes": { "type": "integer", "minimum": 0 },
                     "totalNodes": {
                       "type": "integer",
                       "minimum": 0
@@ -3814,7 +3834,9 @@
                               "topic",
                               "concept",
                               "unfiled",
-                              "source"
+                              "source",
+                              "ideaGroup",
+                              "section"
                             ]
                           },
                           "label": {
@@ -3835,6 +3857,7 @@
                             "minimum": 0
                           },
                           "draft": {"type":"boolean"},
+                          "examples": { "type": "array", "maxItems": 3, "items": { "type": "string" } },
                           "depth": {
                             "type": "integer",
                             "minimum": 0
@@ -3881,6 +3904,7 @@
                             "type": "string",
                             "format": "uuid"
                           },
+                          "relationType": { "type": "string" },
                           "label": {
                             "type": "string"
                           },
@@ -3908,6 +3932,29 @@
                         "additionalProperties": false
                       },
                       "maxItems": 800
+                    },
+                    "ideaGroups": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": { "$ref": "domain.schema.json#/$defs/Id" }
+                      }
+                    },
+                    "groupReviews": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["firstId", "secondId", "firstLabel", "secondLabel", "state"],
+                        "properties": {
+                          "firstId": { "$ref": "domain.schema.json#/$defs/Id" },
+                          "secondId": { "$ref": "domain.schema.json#/$defs/Id" },
+                          "firstLabel": { "type": "string" },
+                          "secondLabel": { "type": "string" },
+                          "state": { "enum": ["suggested", "accepted", "needs_review"] }
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -3925,6 +3972,35 @@
             }
           }
         }
+      }
+    },
+    "/notebooks/{notebookId}/topics/{topicId}/semantic-group-review": {
+      "post": {
+        "operationId": "reviewSemanticGroup",
+        "summary": "Approve or remove a topic graph grouping",
+        "parameters": [
+          { "name": "notebookId", "in": "path", "required": true, "schema": { "$ref": "domain.schema.json#/$defs/Id" } },
+          { "name": "topicId", "in": "path", "required": true, "schema": { "$ref": "domain.schema.json#/$defs/Id" } },
+          { "$ref": "#/components/parameters/Csrf" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["firstId", "secondId", "accepted"],
+                "properties": {
+                  "firstId": { "$ref": "domain.schema.json#/$defs/Id" },
+                  "secondId": { "$ref": "domain.schema.json#/$defs/Id" },
+                  "accepted": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "204": { "description": "Topic graph grouping updated" } }
       }
     },
     "/notebooks/{notebookId}/graph/relations/{relationId}": {
@@ -4147,6 +4223,13 @@
                     },
                     "sourceDrafts": { "type": "boolean" },
                     "sourceDraftsOutdated": { "type": "boolean" },
+                    "semanticEngine": { "enum": ["jev", "llm"] },
+                    "semanticRevisionId": { "$ref": "domain.schema.json#/$defs/Id" },
+                    "semanticCandidates": { "enum": ["embedding", "lexical"] },
+                    "interruptedStage": { "enum": ["boundary", "content", "identity", "relation", "writing"] },
+                    "publishedNotes": { "type": "integer", "minimum": 0 },
+                    "timings": { "$ref": "#/components/schemas/SemanticTimings" },
+                    "usage": { "$ref": "#/components/schemas/SemanticUsage" },
                     "ambiguousRelations": { "type": "integer", "minimum": 0 },
                     "draftOutline": {
                       "$ref": "#/components/schemas/DraftSourceOutline"
@@ -4205,6 +4288,20 @@
                           "minimum": 0
                         },
                         "remote": { "type": "boolean" },
+                        "decisionEngine": { "enum": ["jev", "llm"] },
+                        "inputByStage": {
+                          "description": "Approximate input tokens for a full semantic pass before retries and cross-document comparisons.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["boundary", "content", "identity", "relation", "writing"],
+                          "properties": {
+                            "boundary": { "type": "integer", "minimum": 0 },
+                            "content": { "type": "integer", "minimum": 0 },
+                            "identity": { "type": "integer", "minimum": 0 },
+                            "relation": { "type": "integer", "minimum": 0 },
+                            "writing": { "type": "integer", "minimum": 0 }
+                          }
+                        },
                         "confirmationRequired": {
                           "type": "boolean"
                         }
@@ -4239,6 +4336,20 @@
                             "type": "array",
                             "items": {
                               "type": "string"
+                            }
+                          },
+                          "unclassified": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["start", "end", "text"],
+                              "properties": {
+                                "start": { "type": "integer", "minimum": 0 },
+                                "end": { "type": "integer", "minimum": 1 },
+                                "text": { "type": "string", "maxLength": 600 },
+                                "context": { "type": "string", "maxLength": 160 }
+                              }
                             }
                           }
                         }
@@ -4899,7 +5010,10 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "extractConcepts": { "type": "boolean" },
+          "extractConcepts": {
+            "type": "boolean",
+            "description": "Run semantic analysis after recovering the outline. Omit or set false for outline and optional candidate review only."
+          },
           "suggestConcepts": { "type": "boolean" },
           "rewriteSummaries": { "type": "boolean" }
         },
@@ -6335,6 +6449,8 @@
               },
               "model": {
                 "enum": [
+                  "jev-1.14.0",
+                  "jev-1.16.0",
                   "jev-latest"
                 ]
               }
@@ -6460,6 +6576,27 @@
           }
         ]
       },
+      "SemanticTimings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["prepareMs", "decideMs", "writeMs"],
+        "properties": {
+          "prepareMs": { "type": "integer", "minimum": 0 },
+          "decideMs": { "type": "integer", "minimum": 0 },
+          "writeMs": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "SemanticUsage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requests", "inputTokens", "outputTokens", "unreported"],
+        "properties": {
+          "requests": { "type": "integer", "minimum": 0 },
+          "inputTokens": { "type": "integer", "minimum": 0 },
+          "outputTokens": { "type": "integer", "minimum": 0 },
+          "unreported": { "type": "integer", "minimum": 0 }
+        }
+      },
       "StudyAnalysisResult": {
         "type": "object",
         "required": [
@@ -6476,6 +6613,11 @@
           },
           "structureWarnings": { "type": "array", "items": { "type": "string" } },
           "ambiguousRelations": { "type": "integer", "minimum": 0 },
+          "semanticEngine": { "enum": ["jev", "llm"] },
+          "semanticCandidates": { "enum": ["embedding", "lexical"] },
+          "interruptedStage": { "enum": ["boundary", "content", "identity", "relation", "writing"] },
+          "timings": { "$ref": "#/components/schemas/SemanticTimings" },
+          "usage": { "$ref": "#/components/schemas/SemanticUsage" },
           "classifier": {
             "enum": [
               "llm",

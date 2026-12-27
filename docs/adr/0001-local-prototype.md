@@ -1,10 +1,10 @@
-# ADR-0001 — Local web prototype on Node 24
+# ADR-0001 — Local web prototype
 
 Status: Superseded by [0005](0005-python-local-service.md)
 
 ## Decision
 
-Run a Node 24 service with the React/Vite UI and Local App API on the same loopback origin. Use `node:sqlite` and the v2 DDL baseline, with no ORM or native SQLite addon. The reference build and tests used Node 24.11.1 on Windows. `node:sqlite` emitted an ExperimentalWarning, and broader packaging and OS support were open.
+Serve the React/Vite UI and Local App API on the same loopback origin. Use SQLite with the v2 DDL baseline.
 
 The prototype copied baseline JSON Schema and OpenAPI bytes into `packages/contracts/` and resolved them offline with AJV. Tests checked the hashes against the original spec bundle where present. The original bundle and manifest remained intact. Unimplemented endpoints returned `UNSUPPORTED_IN_PHASE`. The P1 APIs covered a subset of P1 capabilities at this milestone.
 
@@ -36,7 +36,6 @@ New plans froze `exact_overlap_v1`, group IDs, and the draft/chunk-context finge
 
 ## References
 
-- [Node 24 SQLite API](https://nodejs.org/download/release/v24.16.0/docs/api/sqlite.html)
 - [Vite prerequisites](https://vite.dev/guide/)
 - [Ollama structured outputs](https://ollama.com/blog/structured-outputs)
 - [Ollama thinking control](https://ollama.com/blog/thinking)

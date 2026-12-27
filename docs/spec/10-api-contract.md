@@ -42,8 +42,6 @@ Generate a one-time bootstrap token with a CSPRNG and pass it in the launcher fr
 
 OpenAPI defines operation shape. The table describes target semantics. Report capabilities explicitly. P2 quiz and P3 agent and billing are outside the MVP API.
 
-The Node prototype used `/settings/runtime`, `/extensions/analysis-v1/settings`, `/extensions/analysis-v2/settings`, and `/extensions/knowledge-v1`. [Python decision](../adr/0005-python-local-service.md) · [Prototype evidence](../evidence/node-prototype/).
-
 ## Model connections
 
 The four provider values are `openai`, `anthropic`, `gemini`, and `openai_compatible`. The compatible branch also has preset, Base URL, HTTP consent, regular and cold-start timeouts, and schema support status. Both branches have model ID, key and Jev configuration status, revision, probe state, and `autoAnalyze`. `apiKey` and `jevKey` are write-only. GET and PATCH responses expose status flags. PATCH uses If-Match and CSRF. Where supported, omission retains the key and an empty string clears it.
@@ -57,6 +55,8 @@ Analyze and Reanalyze accept optional `structureOptions` for explicitly authoriz
 Source analysis and the study job result can report `ambiguousRelations`. The count covers relations whose endpoint resolves to multiple concepts after publication. The valid nodes remain available for review.
 
 Source analysis includes `sourceDrafts` while an incomplete run has source-backed drafts and `sourceDraftsOutdated` when those drafts can be refreshed. `POST /analysis/retry` with `sourceOnly: true` publishes or refreshes source-backed drafts for a terminal incomplete run and returns the existing job. The action uses the saved revision, requires no model connection, and preserves the original coverage and error.
+
+Semantic source analysis exposes the decision engine, candidate retrieval mode and exact unclassified ranges in `missing`. Concept projection accepts `hops=1..3` and visits incoming and outgoing relations while preserving direction. Topic projection exposes groups and reviews. The topic semantic group review mutation accepts or removes a proposal.
 
 The knowledge graph projection supports `kind=source` with the source ID. With `depth=limited`, it returns the focus node and two levels of descendants through hierarchy and accepted inclusion relationships. Edges link returned nodes, and `hiddenDescendants` counts deeper descendants. The canvas requests `kind=notebook&depth=all` for **Show all**, subject to the projection's size limits.
 

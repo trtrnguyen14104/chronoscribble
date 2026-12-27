@@ -1,19 +1,10 @@
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   all,
   api,
   ApiError,
   bootstrap,
+  isCurrentContent,
   uploadContent,
   type Chunk,
   type Concept,
@@ -25,13 +16,30 @@ import {
 import { preferences as defaultPreferences } from '../../../packages/contracts/defaults.json';
 import { DocumentOutline } from './DocumentOutline';
 import { clipboardMarkdown } from './clipboard-markdown';
-import { translate, type CopyKey } from './i18n';
+import { conceptName, translate } from './i18n';
+import { QuickSearch, hitHref, useSearch } from './QuickSearch';
+import { NodeIcon, resolveIcon, savedIcon, setIcon, IconPicker } from './NodeIcon';
+import { Modal } from './Modal';
+import {
+  Library,
+  Shelf,
+  ColorChoice,
+  topicColorIndex,
+  saveTopicColor,
+  coverIndex,
+  recordVisit,
+  forgetVisit,
+  CoverArt,
+} from './Library';
+import { NotebookPages } from './NotebookPages';
 import { KnowledgeTree, KnowledgeAdditions } from './KnowledgeTree';
-import { analysisIsActive, SourceAnalysis, SourceAnalysisBadge } from './SourceAnalysis';
+import { analysisIsActive, SourceAnalysis } from './SourceAnalysis';
 import { hasSourceMarkdown, SourceMarkdown } from './SourceMarkdown';
 import { ConceptKnowledge } from './ConceptKnowledge';
 import { DiagramsPage } from './DiagramsPage';
-import { Icon } from './Icon';
+import { Icon, Glyph, iconCatalog } from './Icon';
+import { lazyView } from './lazy-view';
+import chronoscribbleLogo from './assets/chronoscribble.svg';
 import { NoteMarkdown } from './NoteMarkdown';
 import {
   sourceHref,
@@ -44,15 +52,17 @@ import {
 } from './source-context';
 
 const productName = 'Chronoscribble';
-const SettingsPage = lazy(async () => ({ default: (await import('./SettingsPage')).SettingsPage }));
-const PdfPages = lazy(() => import('./PdfPages'));
+const SettingsPage = lazyView(async () => ({
+  default: (await import('./SettingsPage')).SettingsPage,
+}));
+const PdfPages = lazyView(() => import('./PdfPages'));
 let sessionPromise: Promise<Preferences> | undefined;
 const initialize = () => (sessionPromise ??= bootstrap());
 const routeValue = () => (location.hash.startsWith('#/') ? location.hash.slice(1) : '/notebooks');
 const navigate = (route: string) => {
   location.hash = route;
 };
-const conceptDrafts = new Map<string, string>();
+const conceptDrafts = new Map<string, { text: string; revision: number }>();
 type T = ReturnType<typeof translate>;
 type DeleteTarget = { kind: 'notebook'; item: Notebook } | { kind: 'source'; item: Source };
 type Selection = { chunkId: string; start: number; end: number; text: string };
@@ -63,58 +73,6 @@ function IconFile({ kind, small = false }: { kind: string; small?: boolean }) {
       <Icon name="documents" size={small ? 17 : 22} />
       <span>{kind === 'pdf' ? 'PDF' : kind === 'markdown' ? 'MD' : 'TXT'}</span>
     </span>
-  );
-}
-function Modal({
-  title,
-  children,
-  onClose,
-  wide = false,
-  initialFocus,
-}: {
-  title: string;
-  children: ReactNode;
-  onClose: () => void;
-  wide?: boolean;
-  initialFocus?: RefObject<HTMLElement | null>;
-}) {
-  const titleId = useId();
-  const returnFocus = useRef(document.activeElement as HTMLElement | null);
-  const ref = useRef<HTMLDialogElement>(null),
-    close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    ref.current?.showModal();
-    initialFocus?.current?.focus();
-    return () => {
-      requestAnimationFrame(() => {
-        if (document.querySelector('dialog[open]')) return;
-        if (returnFocus.current?.isConnected) returnFocus.current.focus();
-        else document.getElementById('main')?.focus();
-      });
-    };
-  }, [initialFocus]);
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      className={wide ? 'wide' : ''}
-      onCancel={(e) => {
-        e.preventDefault();
-        close.current();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current) onClose();
-      }}
-    >
-      <div className="dialog-heading">
-        <h2 id={titleId}>{title}</h2>
-        <button className="icon-button" aria-label="Close" onClick={onClose}>
-          <Icon name="x" size={20} />
-        </button>
-      </div>
-      {children}
-    </dialog>
   );
 }
 function Empty({
@@ -158,15 +116,17 @@ export function App() {
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
     [tick, setTick] = useState(0),
-    [modal, setModal] = useState<'notebook' | 'rename' | 'upload' | 'topic' | 'concept' | null>(
-      null,
-    ),
+    [modal, setModal] = useState<
+      'notebook' | 'rename' | 'upload' | 'topic' | 'concept' | 'search' | null
+    >(null),
     [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(),
     [editTopic, setEditTopic] = useState<Topic>(),
     [topicParent, setTopicParent] = useState<string>(),
     [search, setSearch] = useState(''),
     [menuOpen, setMenuOpen] = useState(false),
-    [railExpanded, setRailExpanded] = useState(false),
+    [paste, setPaste] = useState(false),
+    [drop, setDrop] = useState<File[]>([]),
+    [lastBook, setLastBook] = useState<string>(),
     [toast, setToast] = useState('');
   const lang = prefs?.uiLang ?? (defaultPreferences.uiLang === 'vi' ? 'vi' : 'en'),
     t = translate(lang),
@@ -192,6 +152,7 @@ export function App() {
   useEffect(() => {
     const change = () => {
       setRoute(routeValue());
+      setModal((current) => (current === 'search' ? null : current));
       setSearch('');
       setMenuOpen(false);
       setError('');
@@ -276,23 +237,79 @@ export function App() {
     document.title = notebook ? `${notebook.name} — ${productName}` : productName;
   }, [lang, notebook?.name]);
 
-  const nav: { key: CopyKey; icon: ReactNode; path: string }[] = [
-    { key: 'tree', icon: <Icon name="graph" />, path: root },
-    { key: 'documents', icon: <Icon name="documents" />, path: `${root}/documents` },
-    { key: 'diagrams', icon: <Icon name="diagrams" />, path: `${root}/diagrams` },
-  ];
-  const openUpload = () => {
+  const activeTopic = section === 't' ? topics.find((tp) => tp.id === parts[3]) : undefined;
+  const inTree = !!notebookId && ['home', 't', 'c'].includes(section);
+  const vi = lang === 'vi';
+  const createBook = () => {
+    setMenuOpen(false);
+    setModal('notebook');
+  };
+  const openUpload = (paste = false, files: File[] = []) => {
     setError('');
+    setPaste(paste);
+    setDrop(files);
     setModal('upload');
   };
-  const activeTopic = section === 't' ? topics.find((tp) => tp.id === parts[3]) : undefined;
-  const inTree = ['home', 'topics', 't', 'concepts', 'c'].includes(section);
+  const openTopic = (topic?: Topic, parent?: string) => {
+    setEditTopic(topic);
+    setTopicParent(parent);
+    setModal('topic');
+  };
+  const library = section === 'notebooks';
+  const settings = section === 'settings';
+  const backPath =
+    lastBook && notebooks.some((n) => n.id === lastBook) ? '/n/' + lastBook : '/notebooks';
+  useEffect(() => {
+    if (!loading && notebook && loadedNotebook.current === notebookId) {
+      setLastBook(notebook.id);
+      recordVisit(
+        notebook,
+        section === 's' ? parts[3] : undefined,
+        sources.length,
+        concepts.length,
+      );
+    }
+  }, [notebook, route, loading, sources.length, concepts.length]);
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === 'k' &&
+        !document.querySelector('dialog[open]')
+      ) {
+        if (notebookId) {
+          e.preventDefault();
+          setMenuOpen(false);
+          setModal('search');
+        } else if (library) {
+          e.preventDefault();
+          document.querySelector<HTMLInputElement>('.search-box input')?.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', keys);
+    return () => window.removeEventListener('keydown', keys);
+  }, [notebookId, library]);
+  const shelf = <Shelf books={notebooks} current={notebookId} lang={lang} create={createBook} />;
+  const settingsLink = (
+    <a className="settings-link" href="#/settings" title={t('settings')} aria-label={t('settings')}>
+      <Icon name="settings" size={20} />
+    </a>
+  );
+  const graphLink = (
+    <a className="secondary back-graph" aria-label={t('tree')} href={'#' + root}>
+      <Icon name="arrow-left" size={17} />
+      {vi ? 'Về đồ thị' : 'Back to graph'}
+    </a>
+  );
 
   if (sessionError)
     return (
       <main className="session-screen">
         <div className="brand">
-          <Icon name="book-open" /> {productName}
+          <img className="brand-mark" src={chronoscribbleLogo} alt="" />
+          {productName}
         </div>
         <Icon name="shield-check" size={52} />
         <h1>{t('session')}</h1>
@@ -314,7 +331,7 @@ export function App() {
     </div>
   );
   return (
-    <div className={railExpanded ? 'app-shell rail-expanded' : 'app-shell rail-collapsed'}>
+    <div className="app-shell" data-page={inTree ? 'graph' : section}>
       <a
         href="#main"
         className="skip-link"
@@ -325,151 +342,120 @@ export function App() {
       >
         Skip to content
       </a>
-      <button
-        className="mobile-menu icon-button"
-        aria-label={t('menu')}
-        aria-expanded={menuOpen}
-        onClick={() => setMenuOpen(!menuOpen)}
+      <main
+        id="main"
+        tabIndex={-1}
+        className="main-content"
+        inert={!!modal || !!deleteTarget}
+        aria-hidden={modal || deleteTarget ? true : undefined}
       >
-        <Icon name="menu" />
-      </button>
-      {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}
-      <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
-        <a className="brand" href="#/notebooks" aria-label={productName}>
-          <span className="brand-mark">
-            <Icon name="book-open" size={21} />
-          </span>
-          <span>
+        <header className="masthead">
+          <a className="brand" href="#/notebooks" aria-label={productName}>
+            <img className="brand-mark" src={chronoscribbleLogo} alt="" />
             {productName}
-            <span className="brand-caption">a space for curious minds</span>
-          </span>
-        </a>
-        <button
-          className="workspace-switch"
-          aria-label={t('notebooks')}
-          title={t('notebooks')}
-          onClick={() => navigate('/notebooks')}
-        >
-          <span className="workspace-avatar">
-            {notebook?.name[0]?.toUpperCase() ?? productName[0]}
-          </span>
-          <span>
-            <small>{t('activeNotebook')}</small>
-            <strong>{notebook?.name ?? t('notebooks')}</strong>
-          </span>
-          <Icon name="chevron-down" size={14} />
-        </button>
-        <button
-          className="primary add-main"
-          aria-label={notebookId ? t('add') : t('newNotebook')}
-          title={notebookId ? t('add') : t('newNotebook')}
-          onClick={() => (notebookId ? openUpload() : setModal('notebook'))}
-        >
-          <Icon name="add" size={18} />
-          <span>{notebookId ? t('add') : t('newNotebook')}</span>
-        </button>
-        <nav aria-label={t('menu')}>
-          {notebookId ? (
-            nav.map((item) => (
-              <a
-                key={item.key}
-                href={`#${item.path}`}
-                aria-label={t(item.key)}
-                title={t(item.key)}
-                className={
-                  (
-                    item.key === 'tree'
-                      ? inTree
-                      : item.key === section || (item.key === 'documents' && section === 's')
-                  )
-                    ? 'active'
-                    : ''
-                }
-              >
-                {item.icon}
-                <span>{t(item.key)}</span>
-                {item.key === 'documents' && <small>{sources.length}</small>}
-              </a>
-            ))
-          ) : (
-            <a
-              href="#/notebooks"
-              aria-label={t('notebooks')}
-              title={t('notebooks')}
-              className={section === 'notebooks' ? 'active' : ''}
-            >
-              <Icon name="notebooks" />
-              <span>{t('notebooks')}</span>
-            </a>
-          )}
-          <a
-            href="#/settings"
-            aria-label={t('settings')}
-            title={t('settings')}
-            aria-current={section === 'settings' ? 'page' : undefined}
-            className={section === 'settings' ? 'active' : ''}
-          >
-            <Icon name="settings" />
-            <span>{t('settings')}</span>
           </a>
-        </nav>
-        <button
-          className="icon-button sidebar-toggle"
-          aria-expanded={railExpanded}
-          aria-label={t('menu')}
-          title={t('menu')}
-          onClick={() => setRailExpanded(!railExpanded)}
-        >
-          <Icon name="menu" size={19} />
-        </button>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <div className="breadcrumb">
-            <span>{notebook?.name ?? t('notebooks')}</span>
-            <Icon name="chevron-right" size={13} />
-            <strong>
-              {t(
-                section === 'settings'
-                  ? 'settings'
-                  : section === 'notebooks'
-                    ? 'notebooks'
-                    : section === 's'
-                      ? 'reading'
-                      : section === 't'
-                        ? 'topics'
-                        : section === 'c'
-                          ? 'concepts'
-                          : ['documents', 'topics', 'concepts', 'diagrams'].includes(section)
-                            ? (section as CopyKey)
-                            : 'tree',
+          {!inTree && (
+            <nav className="header-nav" aria-label={t('menu')}>
+              {notebookId && graphLink}
+              {notebookId && section !== 'documents' && (
+                <a
+                  className="files-link"
+                  href={'#' + root + '/documents'}
+                  aria-label={t('documents')}
+                  title={t('documents')}
+                >
+                  <Icon name="documents" size={19} />
+                  {t('documents')}
+                </a>
               )}
-            </strong>
-          </div>
-          <form
-            className="search-box"
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (notebookId && search.trim())
-                navigate(`${root}/search/${encodeURIComponent(search.trim())}`);
-            }}
+              {settings ? (
+                <a className="primary" href={'#' + backPath}>
+                  <Icon name="arrow-left" size={16} />
+                  {backPath === '/notebooks' ? t('notebooks') : vi ? 'Về đồ thị' : 'Back to graph'}
+                </a>
+              ) : (
+                <>
+                  <form
+                    className="search-box"
+                    role="search"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (notebookId && search.trim())
+                        navigate(root + '/search/' + encodeURIComponent(search.trim()));
+                    }}
+                  >
+                    <Icon name="search" size={18} />
+                    <input
+                      aria-label={t('search')}
+                      placeholder={
+                        library ? (vi ? 'Tìm sổ tay…' : 'Search notebooks…') : t('search')
+                      }
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                    {notebookId ? (
+                      <button type="button" onClick={() => setModal('search')}>
+                        <kbd>Ctrl K</kbd>
+                      </button>
+                    ) : (
+                      <kbd>Ctrl K</kbd>
+                    )}
+                  </form>
+                  <button
+                    className="primary add-main"
+                    aria-label={library ? t('newNotebook') : t('add')}
+                    onClick={library ? createBook : () => openUpload()}
+                  >
+                    <Icon name="add" size={19} />
+                    <span>{library ? t('newNotebook') : t('add')}</span>
+                  </button>
+                  {notebookId && (
+                    <a
+                      className="icon-button"
+                      href={'#' + root + '/activity'}
+                      aria-label={t('activity')}
+                      title={t('activity')}
+                    >
+                      <Icon name="activity" size={20} />
+                    </a>
+                  )}
+                </>
+              )}
+              {settingsLink}
+            </nav>
+          )}
+          <button
+            className="mobile-menu icon-button"
+            aria-label={t('menu')}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}
           >
-            <Icon name="search" size={16} />
-            <input
-              aria-label={t('search')}
-              placeholder={t('search')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              disabled={!notebookId}
-            />
-            <kbd>↵</kbd>
-          </form>
-          <span className="profile" role="img" aria-label={t('local')} title={t('local')}>
-            {productName[0]}
-          </span>
+            <Icon name="menu" size={22} />
+          </button>
         </header>
-        <main id="main" tabIndex={-1} className="main-content">
+        {notebookId && <div className="desktop-shelf">{shelf}</div>}
+        {menuOpen && (
+          <>
+            <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />
+            <aside className="mobile-drawer" onClick={() => setMenuOpen(false)}>
+              <nav>
+                {settingsLink}
+                {notebookId && (
+                  <>
+                    {graphLink}
+                    <a href={'#' + root + '/documents'}>{t('documents')}</a>
+                    <a href={'#' + root + '/topics'}>{t('topics')}</a>
+                    <a href={'#' + root + '/concepts'}>{t('concepts')}</a>
+                    <a href={'#' + root + '/diagrams'}>{t('diagrams')}</a>
+                    <a href={'#' + root + '/review'}>{t('review')}</a>
+                  </>
+                )}
+              </nav>
+              {shelf}
+            </aside>
+          </>
+        )}
+        <div className="page-content">
           {error && <ErrorNotice message={error} onRetry={refresh} />}
           {loading ? (
             loadingContent
@@ -484,57 +470,13 @@ export function App() {
               />
             </Suspense>
           ) : section === 'notebooks' ? (
-            <>
-              <div className="page-heading">
-                <div>
-                  <p className="eyebrow">YOUR KNOWLEDGE, YOUR SPACE</p>
-                  <h1>{t('notebooks')}</h1>
-                  <p>{t('libraryHint')}</p>
-                </div>
-                <button className="primary" onClick={() => setModal('notebook')}>
-                  <Icon name="add" size={18} />
-                  {t('newNotebook')}
-                </button>
-              </div>
-              {notebooks.length ? (
-                <div className="notebook-grid">
-                  {notebooks.map((n, i) => (
-                    <div key={n.id} className="notebook-card-wrap">
-                      <button
-                        className={`notebook-card color-${i % 4}`}
-                        onClick={() => navigate(`/n/${n.id}`)}
-                      >
-                        <Icon name="book-open" size={29} />
-                        <h2>{n.name}</h2>
-                        <p>
-                          {t('updated')} {new Date(n.updatedAt).toLocaleDateString(lang)}
-                        </p>
-                        <span>
-                          {t('open')}
-                          <Icon name="arrow-right" size={16} />
-                        </span>
-                      </button>
-                      <DeleteButton
-                        label={t('deleteNotebook')}
-                        name={n.name}
-                        onClick={() => setDeleteTarget({ kind: 'notebook', item: n })}
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <Empty
-                  icon={<Icon name="book-open" size={36} />}
-                  title={t('libraryTitle')}
-                  text={t('libraryHint')}
-                >
-                  <button className="primary" onClick={() => setModal('notebook')}>
-                    <Icon name="add" size={18} />
-                    {t('newNotebook')}
-                  </button>
-                </Empty>
-              )}
-            </>
+            <Library
+              books={notebooks}
+              lang={lang}
+              search={search}
+              create={createBook}
+              remove={(item) => setDeleteTarget({ kind: 'notebook', item })}
+            />
           ) : notebook && inTree ? (
             <KnowledgeTree
               key={notebookId}
@@ -549,15 +491,14 @@ export function App() {
               folderId={section === 't' ? parts[3] : undefined}
               noteId={section === 'c' ? parts[3] : undefined}
               sourceId={new URLSearchParams(query).get('source') ?? undefined}
+              graphSection={new URLSearchParams(query).get('group') ?? undefined}
               preferences={prefs}
               unfiled={new URLSearchParams(query).get('view') === 'unfiled'}
+              onSearch={() => setModal('search')}
               onUpload={openUpload}
+              settingsLink={settingsLink}
               onRename={() => setModal('rename')}
-              onFolder={(topic, parent) => {
-                setEditTopic(topic);
-                setTopicParent(parent);
-                setModal('topic');
-              }}
+              onFolder={openTopic}
               onNote={() => setModal('concept')}
               onChanged={refresh}
               noteContent={
@@ -578,33 +519,31 @@ export function App() {
                 )
               }
             />
-          ) : notebook && section === 'documents' ? (
-            <>
-              <div className="page-heading">
-                <h1>{t('documents')}</h1>
-                <button className="primary" onClick={openUpload}>
-                  <Icon name="add" size={18} />
-                  {t('add')}
-                </button>
-              </div>
-              {sources.length ? (
-                <section className="panel document-panel">
-                  <SourceList
-                    sources={sources}
-                    root={root}
-                    t={t}
-                    lang={lang}
-                    onDelete={(item) => setDeleteTarget({ kind: 'source', item })}
-                  />
-                </section>
-              ) : (
-                <Empty
-                  icon={<Icon name="documents" size={36} />}
-                  title={t('start')}
-                  text={t('emptyDocs')}
-                />
-              )}
-            </>
+          ) : notebook && (section === 'activity' || section === 'review') ? (
+            <NotebookActivity
+              key={section}
+              review={section === 'review'}
+              root={root}
+              npath={npath()}
+              preferences={prefs}
+              lang={lang}
+              sources={sources}
+              concepts={concepts}
+              refresh={refresh}
+            />
+          ) : notebook && ['topics', 'documents', 'concepts'].includes(section) ? (
+            <NotebookPages
+              key={section}
+              section={section}
+              lang={lang}
+              root={root}
+              sources={sources}
+              concepts={concepts}
+              topics={topics}
+              onTopic={openTopic}
+              onConcept={() => setModal('concept')}
+              onDelete={(item) => setDeleteTarget({ kind: 'source', item })}
+            />
           ) : notebook && section === 's' ? (
             <Reader
               key={route}
@@ -654,30 +593,61 @@ export function App() {
               </button>
             </Empty>
           )}
-        </main>
-        <footer className="app-footer">
-          <span>
-            <span className="live-dot" />
-            {t('local')}
-          </span>
-          <span>
-            {productName} <small>·</small> made for your next idea
-          </span>
-        </footer>
-      </div>
+        </div>
+        {notebookId && !inTree && (
+          <nav className="mobile-dock">
+            <a href={'#' + root}>
+              <Icon name="graph" />
+              {vi ? 'Đồ thị' : 'Graph'}
+            </a>
+            <a href={'#' + root + '/documents'}>
+              <Icon name="documents" />
+              {vi ? 'Tài liệu' : 'Files'}
+            </a>
+            <button onClick={() => openUpload()}>
+              <Icon name="add" />
+              {vi ? 'Thêm' : 'Add'}
+            </button>
+            <a href={'#' + root + '/concepts'}>
+              <Icon name="note" />
+              {vi ? 'Ghi chú' : 'Notes'}
+            </a>
+            <button onClick={() => setMenuOpen(true)}>
+              <Icon name="dots-three" />
+              {vi ? 'Khác' : 'More'}
+            </button>
+          </nav>
+        )}
+      </main>
+      {modal === 'search' && notebookId && (
+        <QuickSearch
+          root={root}
+          npath={npath()}
+          lang={lang}
+          initial={search}
+          close={() => setModal(null)}
+        />
+      )}
       {(modal === 'notebook' || modal === 'rename') && (
         <NameDialog
+          lang={lang}
+          initialColor={
+            modal === 'rename' && notebook
+              ? coverIndex(notebook.id)
+              : [0, 1, 3, 2, 4][notebooks.length % 5]
+          }
           title={t(modal === 'rename' ? 'rename' : 'newNotebook')}
           initial={modal === 'rename' ? notebook?.name : ''}
           placeholder={t('notebookName')}
           t={t}
           onClose={() => setModal(null)}
-          onSave={async (name) => {
+          onSave={async (name, color) => {
             const n = await api<Notebook>(modal === 'rename' ? npath() : '/notebooks', {
               method: modal === 'rename' ? 'PATCH' : 'POST',
               revision: modal === 'rename' ? notebook?.revision : undefined,
               body: { name },
             });
+            localStorage.setItem('chronoscribble.cover.' + n.id, String(color));
             setModal(null);
             refresh();
             navigate(`/n/${n.id}`);
@@ -686,6 +656,8 @@ export function App() {
       )}
       {modal === 'upload' && notebookId && (
         <UploadDialog
+          initialPaste={paste}
+          initialFiles={drop}
           t={t}
           lang={lang}
           npath={npath()}
@@ -746,8 +718,10 @@ export function App() {
           onConflict={refresh}
           onDeleted={() => {
             if (deleteTarget.kind === 'notebook') {
+              forgetVisit(deleteTarget.item.id);
               setNotebooks((items) => items.filter((item) => item.id !== deleteTarget.item.id));
             } else {
+              forgetVisit(deleteTarget.item.notebookId, deleteTarget.item.id);
               const sourceRoute = `/n/${deleteTarget.item.notebookId}/s/${deleteTarget.item.id}`;
               if (routeValue().split('?')[0] === sourceRoute)
                 location.replace(`#/n/${deleteTarget.item.notebookId}/documents`);
@@ -864,55 +838,9 @@ function DeleteDialog({
   );
 }
 
-function SourceList({
-  sources,
-  root,
-  t,
-  lang,
-  onDelete,
-}: {
-  sources: Source[];
-  root: string;
-  t: T;
-  lang: string;
-  onDelete: (item: Source) => void;
-}) {
-  return (
-    <ul className="source-list">
-      {sources.map((s) => (
-        <li key={s.id}>
-          <a href={`#${root}/s/${s.id}`}>
-            <IconFile kind={s.kind} />
-            <span className="source-name">
-              <strong>{s.title}</strong>
-              <small>
-                {s.kind.toUpperCase()}{' '}
-                {s.status !== 'ready' && (
-                  <span className="status-badge">
-                    {t(
-                      s.status === 'needs_ocr'
-                        ? 'needs_ocr'
-                        : s.status === 'failed'
-                          ? 'failed'
-                          : 'processing',
-                    )}
-                  </span>
-                )}
-              </small>
-              <SourceAnalysisBadge analysis={s.analysis} lang={lang} />
-            </span>
-            <time>
-              {new Date(s.addedAt).toLocaleDateString(lang, { day: 'numeric', month: 'short' })}
-            </time>
-            <Icon name="chevron-right" size={14} className="row-arrow" />
-          </a>
-          <DeleteButton label={t('deleteSource')} name={s.title} onClick={() => onDelete(s)} />
-        </li>
-      ))}
-    </ul>
-  );
-}
 function NameDialog({
+  lang,
+  initialColor,
   title,
   initial = '',
   placeholder,
@@ -920,13 +848,16 @@ function NameDialog({
   onClose,
   onSave,
 }: {
+  lang: string;
+  initialColor: number;
   title: string;
   initial?: string;
   placeholder: string;
   t: T;
   onClose: () => void;
-  onSave: (name: string) => Promise<void>;
+  onSave: (name: string, color: number) => Promise<void>;
 }) {
+  const [color, setColor] = useState(initialColor);
   const [name, setName] = useState(initial),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -942,7 +873,7 @@ function NameDialog({
           e.preventDefault();
           setBusy(true);
           try {
-            await onSave(name.trim());
+            await onSave(name.trim(), color);
           } catch (e) {
             setError((e as Error).message);
           } finally {
@@ -950,6 +881,11 @@ function NameDialog({
           }
         }}
       >
+        <p className="hint">
+          {lang === 'vi'
+            ? 'Mỗi sổ có tài liệu, chủ đề và đồ thị riêng.'
+            : 'A notebook has its own graph, topics and sources.'}
+        </p>
         <label>
           {t('name')}
           <input
@@ -961,6 +897,7 @@ function NameDialog({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
+        <ColorChoice choice={color} change={setColor} lang={lang} />
         {error && <ErrorNotice message={error} />}
         <div className="dialog-actions">
           <button type="button" className="secondary" disabled={busy} onClick={onClose}>
@@ -985,6 +922,8 @@ type UploadRow = {
 };
 
 function UploadDialog({
+  initialPaste,
+  initialFiles,
   t,
   lang,
   npath,
@@ -994,6 +933,8 @@ function UploadDialog({
   onImported,
   onOpen,
 }: {
+  initialPaste: boolean;
+  initialFiles: File[];
   t: T;
   lang: 'vi' | 'en';
   npath: string;
@@ -1004,7 +945,7 @@ function UploadDialog({
   onOpen: (sourceId: string) => void;
 }) {
   const c = (vi: string, en: string) => (lang === 'vi' ? vi : en);
-  const [tab, setTab] = useState('files'),
+  const [tab, setTab] = useState(initialPaste ? 'text' : 'files'),
     [title, setTitle] = useState(''),
     [text, setText] = useState(''),
     [topicId, setTopicId] = useState(initialTopicId ?? ''),
@@ -1022,6 +963,11 @@ function UploadDialog({
     },
     [],
   );
+  useEffect(() => {
+    if (!initialFiles.length) return;
+    const timer = window.setTimeout(() => void runFiles(initialFiles), 0);
+    return () => clearTimeout(timer);
+  }, []);
   async function runFiles(files: File[], retryIndex?: number) {
     if (busy) return;
     if (files.length > 20) {
@@ -1334,6 +1280,9 @@ function TopicDialog({
   onClose: () => void;
   onSaved: (deletedTopicId?: string) => void;
 }) {
+  const [picker, setPicker] = useState(false);
+  const [icon, setSelectedIcon] = useState(() => (topic ? savedIcon(topic.id) : null));
+  const [color, setColor] = useState(() => (topic ? topicColorIndex(topic.id) : -1));
   const [name, setName] = useState(topic?.name ?? ''),
     [parent, setParent] = useState(topic?.parentId ?? initialParent ?? ''),
     [sourceIds, setSourceIds] = useState(topic?.sourceIds ?? []),
@@ -1345,7 +1294,7 @@ function TopicDialog({
     e.preventDefault();
     setBusy(true);
     try {
-      await api(topic ? `${npath}/topics/${topic.id}` : `${npath}/topics`, {
+      const saved = await api<Topic>(topic ? `${npath}/topics/${topic.id}` : `${npath}/topics`, {
         method: topic ? 'PATCH' : 'POST',
         revision: topic?.revision,
         body: {
@@ -1355,6 +1304,9 @@ function TopicDialog({
           conceptIds,
         },
       });
+      const id = topic?.id ?? saved.id;
+      saveTopicColor(id, color);
+      setIcon(id, icon);
       onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -1393,23 +1345,42 @@ function TopicDialog({
               ))}
           </select>
         </label>
-        <fieldset className="membership-list">
-          <legend>{t('documents')}</legend>
-          {sources.map((s) => (
-            <label key={s.id}>
-              <input
-                type="checkbox"
-                checked={sourceIds.includes(s.id)}
-                onChange={(e) =>
-                  setSourceIds(
-                    e.target.checked ? [...sourceIds, s.id] : sourceIds.filter((id) => id !== s.id),
-                  )
-                }
-              />
-              {s.title}
-            </label>
-          ))}
-        </fieldset>
+        <div className="topic-customize">
+          <ColorChoice
+            lang={lang}
+            label={lang === 'vi' ? 'Màu chủ đề' : 'Topic color'}
+            choice={color}
+            change={(i) => setColor(i === color ? -1 : i)}
+          />
+          <button type="button" className="secondary" onClick={() => setPicker(true)}>
+            <Glyph
+              id={icon && Object.hasOwn(iconCatalog, icon) ? icon : resolveIcon(name, 'topic')}
+              size={20}
+            />
+            {lang === 'vi' ? 'Đổi biểu tượng' : 'Change icon'}
+          </button>
+        </div>
+        {!!sources.length && (
+          <fieldset className="membership-list">
+            <legend>{t('documents')}</legend>
+            {sources.map((s) => (
+              <label key={s.id}>
+                <input
+                  type="checkbox"
+                  checked={sourceIds.includes(s.id)}
+                  onChange={(e) =>
+                    setSourceIds(
+                      e.target.checked
+                        ? [...sourceIds, s.id]
+                        : sourceIds.filter((id) => id !== s.id),
+                    )
+                  }
+                />
+                {s.title}
+              </label>
+            ))}
+          </fieldset>
+        )}
         {concepts.length > 0 && (
           <fieldset className="membership-list">
             <legend>{t('concepts')}</legend>
@@ -1426,7 +1397,7 @@ function TopicDialog({
                     )
                   }
                 />
-                {concept.names[lang] ?? concept.names.vi ?? concept.names.en}
+                {conceptName(concept, lang)}
               </label>
             ))}
           </fieldset>
@@ -1444,6 +1415,8 @@ function TopicDialog({
                     method: 'DELETE',
                     revision: topic!.revision,
                   });
+                  setIcon(topic!.id, null);
+                  saveTopicColor(topic!.id, -1);
                   onSaved(topic!.id);
                 } catch (e) {
                   setError((e as Error).message);
@@ -1476,6 +1449,14 @@ function TopicDialog({
           </button>
         </div>
       </form>
+      {picker && (
+        <IconPicker
+          item={{ id: topic?.id ?? '', kind: 'topic', label: name || t('newTopic') }}
+          lang={lang}
+          close={() => setPicker(false)}
+          onSelect={setSelectedIcon}
+        />
+      )}
     </Modal>
   );
 }
@@ -2021,10 +2002,10 @@ function Reader({
                   : lookup.candidateConceptIds
                 ).map((conceptId) => {
                   const item = concepts.find((concept) => concept.id === conceptId);
-                  const summary =
-                    item &&
-                    (item.contents.find((content) => content.lang === lang) ?? item.contents[0])
-                      ?.summary;
+                  const current = item?.contents.filter(isCurrentContent);
+                  const summary = (
+                    current?.find((content) => content.lang === lang) ?? current?.[0]
+                  )?.summary;
                   const hint = summary || item?.userNote || t('mentioned');
                   return item ? (
                     <button
@@ -2032,9 +2013,7 @@ function Reader({
                       className="secondary"
                       onClick={() => openExistingConcept(conceptId)}
                     >
-                      <strong>
-                        {item.names[lang as 'vi' | 'en'] ?? item.names.vi ?? item.names.en}
-                      </strong>
+                      <strong>{conceptName(item, lang)}</strong>
                       <span className="hint">{Array.from(hint).slice(0, 160).join('')}</span>
                     </button>
                   ) : null;
@@ -2051,9 +2030,16 @@ function Reader({
               </div>
             )}
           </div>
-          <div className="reader-privacy">
-            <Icon name="shield-check" size={18} />
-            <p>{t('local')}</p>
+          <div className="reader-map">
+            <h2>
+              <Icon name="graph" size={18} />
+              {c('Trên đồ thị', 'On the graph')}
+            </h2>
+            <CoverArt />
+            <a className="secondary" href={'#' + root + '?source=' + source.id}>
+              <Icon name="graph" size={18} />
+              {c('Xem nhánh này', 'View this branch')}
+            </a>
           </div>
         </aside>
       </div>
@@ -2100,7 +2086,7 @@ function ConceptDetails({
 }) {
   const selected = concepts.find((c) => c.id === selectedId),
     [note, setNote] = useState(
-      (selectedId && conceptDrafts.get(selectedId)) ?? selected?.userNote ?? '',
+      (selectedId && conceptDrafts.get(selectedId)?.text) ?? selected?.userNote ?? '',
     ),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -2110,7 +2096,9 @@ function ConceptDetails({
   useEffect(() => {
     if (!selected) return;
     setSavedNote(selected.userNote);
-    setNote(conceptDrafts.get(selected.id) ?? selected.userNote);
+    const draft = conceptDrafts.get(selected.id);
+    if (draft?.text === selected.userNote) conceptDrafts.delete(selected.id);
+    setNote(draft?.text ?? selected.userNote);
   }, [selected?.id, selected?.userNote]);
   useEffect(() => {
     if (!selectedId || selected) return;
@@ -2163,7 +2151,7 @@ function ConceptDetails({
       {selected ? (
         <section className="concept-editor knowledge-detail">
           <div className="panel-heading">
-            <h2>{selected.names[lang as 'vi' | 'en'] ?? selected.names.vi ?? selected.names.en}</h2>
+            <h2>{conceptName(selected, lang)}</h2>
             <span className="status-badge">
               {selected.contentStatus === 'explained'
                 ? t('explained')
@@ -2192,15 +2180,17 @@ function ConceptDetails({
                 try {
                   await api(`${npath}/concepts/${selected.id}`, {
                     method: 'PATCH',
-                    revision: selected.revision,
+                    revision: conceptDrafts.get(selected.id)?.revision ?? selected.revision,
                     body: { userNote: note },
                   });
                   setSavedNote(note);
+                  setError('');
                   conceptDrafts.delete(selected.id);
                   refresh();
                   onSaved();
                 } catch (e) {
                   setError((e as Error).message);
+                  if (e instanceof ApiError && e.code === 'STALE_VERSION') refresh();
                 } finally {
                   setBusy(false);
                 }
@@ -2209,19 +2199,44 @@ function ConceptDetails({
               <label>
                 {t('note')}
                 <textarea
+                  disabled={busy}
                   rows={12}
                   placeholder={t('noteHint')}
                   maxLength={20000}
                   value={note}
                   onChange={(e) => {
                     setNote(e.target.value);
-                    conceptDrafts.set(selected.id, e.target.value);
+                    if (e.target.value === savedNote) {
+                      conceptDrafts.delete(selected.id);
+                      setError('');
+                    } else {
+                      conceptDrafts.set(selected.id, {
+                        text: e.target.value,
+                        revision: conceptDrafts.get(selected.id)?.revision ?? selected.revision,
+                      });
+                    }
                   }}
                 />
               </label>
               {error && <ErrorNotice message={error} />}
               <div className="editor-footer">
                 <span>{t(dirty ? 'draft' : 'saved')}</span>
+                {dirty && conceptDrafts.get(selected.id)?.revision !== selected.revision && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      conceptDrafts.delete(selected.id);
+                      setNote(selected.userNote);
+                      setError('');
+                    }}
+                  >
+                    {lang === 'vi'
+                      ? 'Bỏ bản nháp và dùng bản mới nhất'
+                      : 'Discard draft and use latest note'}
+                  </button>
+                )}
                 <button className="primary" disabled={!dirty || busy}>
                   {busy ? t('saving') : t('save')}
                   <Icon name="check" size={15} />
@@ -2279,31 +2294,11 @@ function SearchPage({
   root: string;
   t: T;
 }) {
-  const [hits, setHits] = useState<
-      { id: string; entityType: string; title: string; snippet: string }[]
-    >([]),
-    [error, setError] = useState(''),
-    [loading, setLoading] = useState(true);
-  useEffect(() => {
-    const c = new AbortController();
-    all<{ id: string; entityType: string; title: string; snippet: string }>(
-      `${npath}/search?q=${encodeURIComponent(query)}`,
-      c.signal,
-    )
-      .then(setHits)
-      .catch((e) => {
-        if (!c.signal.aborted) setError(e.message);
-      })
-      .finally(() => {
-        if (!c.signal.aborted) setLoading(false);
-      });
-    return () => c.abort();
-  }, [query, npath]);
+  const { hits, loading, error } = useSearch(npath, query);
   return (
     <>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">FIND A THREAD. FOLLOW AN IDEA.</p>
           <h1>{t('searchResults')}</h1>
           <p>“{query}”</p>
         </div>
@@ -2315,11 +2310,9 @@ function SearchPage({
         <ul className="search-results">
           {hits.map((h) => (
             <li key={h.id}>
-              <a
-                href={`#${root}/${h.entityType === 'source' ? 's' : h.entityType === 'topic' ? 't' : 'c'}/${h.id}`}
-              >
+              <a href={hitHref(root, h)}>
                 <span className="stat-icon lilac">
-                  <Icon name="search" size={19} />
+                  <NodeIcon item={{ id: h.id, kind: h.entityType, label: h.title }} size={19} />
                 </span>
                 <div>
                   <h2>{h.title}</h2>
@@ -2336,3 +2329,4 @@ function SearchPage({
     </>
   );
 }
+import { NotebookActivity } from './NotebookActivity';

@@ -570,9 +570,19 @@
       ],
       "additionalProperties": false
     },
+    "VerificationStatus": {
+      "description": "An independent semantic verifier has not evaluated this assertion. Review and quote matching are separate.",
+      "const": "unverified"
+    },
+    "LifecycleStatus": {
+      "description": "Currency of backing sources. User-authored material may be active without a source.",
+      "enum": ["active", "superseded", "unavailable"]
+    },
     "ConceptContent": {
       "type": "object",
       "properties": {
+        "verificationStatus": { "$ref": "#/$defs/VerificationStatus" },
+        "lifecycleStatus": { "$ref": "#/$defs/LifecycleStatus" },
         "id": {
           "$ref": "#/$defs/Id"
         },
@@ -629,6 +639,10 @@
             "mentioned_only",
             "explained"
           ]
+        },
+        "needsSourceReview": {
+          "type": "boolean",
+          "description": "An accepted extraction has missing or superseded source evidence. Its original review is retained."
         },
         "study": {
           "type": "object",
@@ -804,6 +818,8 @@
     "RelationClaim": {
       "type": "object",
       "properties": {
+        "verificationStatus": { "$ref": "#/$defs/VerificationStatus" },
+        "lifecycleStatus": { "$ref": "#/$defs/LifecycleStatus" },
         "id": {
           "$ref": "#/$defs/Id"
         },
@@ -917,7 +933,9 @@
             "uses",
             "other",
             "example_of",
-            "related"
+            "related",
+            "causes",
+            "compares_with"
           ]
         },
         "labels": {
@@ -1314,7 +1332,9 @@
             "uses",
             "other",
             "example_of",
-            "related"
+            "related",
+            "causes",
+            "compares_with"
           ]
         },
         "originSnapshot": {

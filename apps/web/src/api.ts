@@ -27,6 +27,13 @@ export interface Topic {
   conceptIds: string[];
   revision: number;
 }
+export interface ClaimState {
+  origin: string;
+  reviewStatus: string;
+  verificationStatus?: 'unverified';
+  lifecycleStatus?: 'active' | 'superseded' | 'unavailable';
+  evidenceIds: string[];
+}
 export interface Concept {
   id: string;
   names: { vi?: string; en?: string };
@@ -37,17 +44,18 @@ export interface Concept {
   mentionEvidenceIds: string[];
   preferredContentId?: string;
   possibleDuplicateIds?: string[];
-  contents: {
+  contents: (ClaimState & {
     id: string;
     lang: string;
     name: string;
     summary: string;
-    origin: string;
-    reviewStatus: string;
-    evidenceIds: string[];
+    needsSourceReview?: boolean;
     study?: { kind: string; level: number; markdown: string };
-  }[];
+  })[];
   aliases: { text: string; lang?: string; accepted: boolean }[];
+}
+export function isCurrentContent(content: Concept['contents'][number]) {
+  return !content.needsSourceReview && content.reviewStatus !== 'rejected';
 }
 export interface Chunk {
   id: string;

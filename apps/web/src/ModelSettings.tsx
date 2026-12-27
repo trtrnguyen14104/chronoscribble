@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Icon } from './Icon';
+import { Icon, Glyph } from './Icon';
 import {
   modelIdPattern,
   nativeModelIdLimit,
@@ -28,14 +28,7 @@ import {
 } from '../../../packages/contracts/compatible-model.ts';
 import { ApiError, api } from './api';
 import { ModelIdInput } from './ModelIdInput';
-import anthropicLogo from './assets/providers/anthropic-icon.svg';
-import deepseekLogo from './assets/providers/deepseek-icon.svg';
-import geminiLogo from './assets/providers/google-gemini-icon.svg';
-import lmStudioLogo from './assets/providers/lm-studio-icon.svg';
-import ollamaLogo from './assets/providers/ollama-icon.svg';
 import openaiLogo from './assets/providers/openai-icon.svg';
-import openRouterLogo from './assets/providers/openrouter-icon.svg';
-import qwenLogo from './assets/providers/qwen-icon.svg';
 
 type Connection = {
   provider: ModelProvider;
@@ -70,24 +63,28 @@ type Usage = {
 );
 const providers = { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini' };
 type ProviderChoice = keyof typeof providers | CompatiblePreset;
-const providerLogos = {
-  openai: openaiLogo,
-  anthropic: anthropicLogo,
-  gemini: geminiLogo,
-  qwen: qwenLogo,
-  deepseek: deepseekLogo,
-  openrouter: openRouterLogo,
-  ollama: ollamaLogo,
-  lmstudio: lmStudioLogo,
-  custom: undefined,
-} satisfies Record<ProviderChoice, string | undefined>;
-const providerChoices = Object.keys(providerLogos) as ProviderChoice[];
+const providerChoices = [
+  'ollama',
+  'lmstudio',
+  'openrouter',
+  'qwen',
+  'deepseek',
+  'custom',
+  'openai',
+  'anthropic',
+  'gemini',
+] satisfies ProviderChoice[];
 
 function ProviderLogo({ provider }: { provider: ProviderChoice }) {
-  const logo = providerLogos[provider];
   return (
-    <span className={logo ? 'settings-icon provider-logo' : 'settings-icon'} aria-hidden="true">
-      {logo ? <img src={logo} alt="" width={22} height={22} /> : <Icon name="code" size={19} />}
+    <span className="settings-icon provider-logo" aria-hidden="true">
+      {provider === 'custom' ? (
+        <Icon name="code" size={19} />
+      ) : provider === 'openai' ? (
+        <img src={openaiLogo} alt="" width={22} height={22} />
+      ) : (
+        <Glyph id={'s-' + (provider === 'gemini' ? 'googlegemini' : provider)} size={22} />
+      )}
     </span>
   );
 }
@@ -462,18 +459,19 @@ export function ModelSettings({
           ? {
               ...current,
               revision,
-              verified: true,
+              verified: !classifierError,
               schemaSupport,
-              autoAnalyze: current.autoAnalyze || activateAnalysis,
+              autoAnalyze: !classifierError && (current.autoAnalyze || activateAnalysis),
             }
           : current,
       );
-      if (activateAnalysis) setImportAutomation({ enabled: autoImportDefault, revision });
+      if (activateAnalysis || classifierError)
+        setImportAutomation({ enabled: !classifierError && autoImportDefault, revision });
       setStatus(
         classifierError
           ? c(
-              `Model chính đã xác minh. Kiểm tra Jev thất bại (${classifierError}).`,
-              `Primary model verified. The Jev test failed (${classifierError}).`,
+              `Model chính đã xác minh. Jev gặp lỗi (${classifierError}). Phân tích đang tắt. Hãy thử lại hoặc tắt Jev rồi kiểm tra lại.`,
+              `Primary model verified. Jev failed (${classifierError}). Analysis is off. Retry or disable Jev and test again.`,
             )
           : activateAnalysis
             ? c(
@@ -580,7 +578,7 @@ export function ModelSettings({
               </p>
             </div>
           </div>
-          {([false, true] as const).map((isCompatible) => (
+          {([true, false] as const).map((isCompatible) => (
             <div className="provider-group" key={String(isCompatible)}>
               <h3>
                 {isCompatible
@@ -603,7 +601,6 @@ export function ModelSettings({
                     >
                       <ProviderLogo provider={id} />
                       <span>{providerLabel(id)}</span>
-                      <Icon name="arrow-up-right" size={14} className="provider-arrow" />
                     </button>
                   ))}
               </div>

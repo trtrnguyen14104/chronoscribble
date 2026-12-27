@@ -55,26 +55,7 @@ export function SettingsPage({
   return (
     <div className="settings-page">
       <header className="settings-hero">
-        <div>
-          <h1>{t('settings')}</h1>
-          <p>
-            {c(
-              'Quản lý kết nối AI, ngôn ngữ và dữ liệu trên máy này.',
-              'Manage AI connections, language and data on this device.',
-            )}
-          </p>
-        </div>
-        <div className="settings-illustration" aria-hidden="true">
-          <span>
-            <Icon name="book-open" />
-          </span>
-          <span>
-            <Icon name="preferences" />
-          </span>
-          <span>
-            <Icon name="code" />
-          </span>
-        </div>
+        <h1>{t('settings')}</h1>
       </header>
       <nav className="settings-nav" aria-label={c('Các mục cài đặt', 'Settings sections')}>
         {destinations.map(({ id, label }) => (
@@ -83,7 +64,6 @@ export function SettingsPage({
             href={id === 'models' ? '#/settings' : `#/settings?section=${id}`}
             aria-current={selected === id ? 'page' : undefined}
           >
-            <Icon name={id} size={17} />
             {label}
           </a>
         ))}

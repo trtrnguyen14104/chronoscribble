@@ -613,8 +613,10 @@ class Sources:
         job = self.job(row["id"]) if row else None
         profile = self.app.models.config()
         blocker = self.app.extraction.connection_blocker(profile)
+        prior = json.loads(row["input_json"]) if row else {}
+        structure = "structureOptions" in prior and not prior.get("semanticEngine")
         result = {"job": job, "canAnalyze": blocker is None,
-                  "estimate": self.app.extraction.estimate(source, self.app.extraction.connection())}
+                  "estimate": self.app.extraction.estimate(source, profile if not blocker else None, structure=structure)}
         if not blocker and profile["use_jev"]:
             result["canRecoverStructure"] = True
         if blocker:
@@ -634,11 +636,38 @@ class Sources:
                         result["sourceDraftsOutdated"] = True
                 code = info.get("code") or (job.get("error") or {}).get("code")
                 missing.append({"chunkId": chunk["id"], "index": chunk["chunk_index"],
-                                "code": code or "NOT_PROCESSED", "sections": info.get("missing", [])})
+                                "code": code or "NOT_PROCESSED", "sections": info.get("missing", []),
+                                **({"unclassified": info["unclassified"]} if info.get("unclassified") else {})})
             result.update(missing=missing, replacing=bool(missing) and bool(data.get("replace")))
+            if data.get("semanticEngine"):
+                result["semanticEngine"] = data["semanticEngine"]
+                result["semanticRevisionId"] = source["activeRevisionId"]
+                if missing and row["result_json"]:
+                    result["publishedNotes"] = self.store.one("""
+                        SELECT COUNT(DISTINCT c.id) FROM semantic_sources s, json_each(s.nodes_json) n
+                        JOIN concepts c ON c.id=json_extract(n.value,'$.id') AND c.status='active'
+                        WHERE s.source_id=? AND s.revision_id=? AND c.notebook_id=?
+                    """, source["id"], source["activeRevisionId"], p["notebookId"])[0]
+                    # Earlier checkpoints only kept the exact quote. Recover its
+                    # caption from the same immutable revision, without a model call.
+                    legacy = [(item["chunkId"], unit) for item in missing
+                              for unit in item.get("unclassified", []) if "context" not in unit]
+                    if legacy:
+                        from .semantic_units import source_units
+                        text = self.store.one("SELECT text FROM source_texts WHERE revision_id=?",
+                                              source["activeRevisionId"])
+                        if text:
+                            chunks = self.store.all("SELECT id,source_start,text FROM chunks WHERE source_revision_id=? "
+                                                    "ORDER BY chunk_index", source["activeRevisionId"])
+                            starts = {chunk["id"]: chunk["source_start"] for chunk in chunks}
+                            captions = {u["start"]: u["context"] for u in source_units(text[0], chunks)}
+                            for chunk_id, unit in legacy:
+                                unit["context"] = captions.get(starts[chunk_id] + unit["start"], "")
             if row["result_json"]:
                 output = json.loads(row["result_json"])
-                result.update({field: output[field] for field in ("classifier", "classifierFallback", "ambiguousRelations")
+                result.update({field: output[field] for field in (
+                    "classifier", "classifierFallback", "ambiguousRelations", "semanticCandidates", "interruptedStage",
+                    "usage", "timings")
                                if field in output})
             else:
                 output = {}

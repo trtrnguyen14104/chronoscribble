@@ -10,6 +10,7 @@ export type TreeViewElement = {
   actionLabel?: string;
   initiallyOpen?: boolean;
   folder?: boolean;
+  icon?: ReactNode;
   children?: TreeViewElement[];
   preview?: ReactNode;
   badge?: ReactNode;
@@ -18,7 +19,7 @@ export type TreeViewElement = {
 function File({ entry }: { entry: TreeViewElement }) {
   return (
     <a className="file-tree-row file-tree-file" href={entry.href}>
-      <Icon name={entry.folder ? 'folder' : 'documents'} size={16} />
+      {entry.icon ?? <Icon name={entry.folder ? 'folder' : 'documents'} size={16} />}
       <span className="file-tree-label">{entry.name}</span>
       {entry.badge}
     </a>
@@ -33,14 +34,15 @@ function Folder({ entry }: { entry: TreeViewElement }) {
           <div>
             <Accordion.Trigger className="file-tree-row file-tree-trigger">
               <Icon name="chevron-right" className="file-tree-caret" size={14} />
-              {entry.folder ? (
-                <>
-                  <Icon name="folder" className="file-tree-closed" size={17} />
-                  <Icon name="folder-open" className="file-tree-open" size={17} />
-                </>
-              ) : (
-                <Icon name="documents" size={16} />
-              )}
+              {entry.icon ??
+                (entry.folder ? (
+                  <>
+                    <Icon name="folder" className="file-tree-closed" size={17} />
+                    <Icon name="folder-open" className="file-tree-open" size={17} />
+                  </>
+                ) : (
+                  <Icon name="documents" size={16} />
+                ))}
               <span className="file-tree-label">{entry.name}</span>
               {entry.badge}
             </Accordion.Trigger>

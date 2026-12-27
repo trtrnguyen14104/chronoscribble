@@ -123,7 +123,6 @@
       "error": {
         "code": "EXTRACTION_FAILED",
         "message": "No chunk passed validation. The source is unchanged; retry after reviewing the model profile.",
-        "requestId": "adacd63f-263b-41e2-9d3f-e7452bce91de",
         "retryable": true
       }
     },

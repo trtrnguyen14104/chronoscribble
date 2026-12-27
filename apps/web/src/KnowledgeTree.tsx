@@ -1,5 +1,5 @@
 import {
-  lazy,
+  useMemo,
   Suspense,
   useEffect,
   useId,
@@ -9,19 +9,31 @@ import {
   type ReactNode,
 } from 'react';
 import { Icon } from './Icon';
-import { edgeName } from './i18n';
+import { Modal } from './Modal';
+import { NodeIcon } from './NodeIcon';
+import guide from './assets/guide.png';
+import welcome from './assets/welcome.png';
+import { lazyView } from './lazy-view';
+import { conceptName as noteName, edgeName, translate } from './i18n';
 import type {
   GraphEdge,
   GraphNode,
   KnowledgeGraphView,
 } from '../../../packages/contracts/knowledge-graph.ts';
-import { api, type Concept, type Preferences, type Source, type Topic } from './api';
+import {
+  api,
+  isCurrentContent,
+  type Concept,
+  type Preferences,
+  type Source,
+  type Topic,
+} from './api';
 import { sourceHref, type SourceLocation } from './source-context';
 import { SourceAnalysisBadge } from './SourceAnalysis';
 import { SourceMarkdown, SourceReading } from './SourceMarkdown';
 import { Tree, type TreeViewElement } from './FileTree';
 
-const GraphCanvas = lazy(() => import('./GraphCanvas'));
+const GraphCanvas = lazyView(() => import('./GraphCanvas'));
 
 type Node = {
   key: string;
@@ -35,14 +47,10 @@ type Node = {
 type NotePlacement = { id: string; parentId: string | null };
 const normalizeSearch = (value: string) =>
   value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
-const noteName = (note: Concept, lang: string) =>
-  note.names[lang as 'vi' | 'en'] ?? note.names.vi ?? note.names.en ?? '';
 
 function notePreview(note?: Concept) {
-  const preferred = note?.contents.find(
-    (content) => content.id === note.preferredContentId && content.reviewStatus !== 'rejected',
-  );
-  const content = preferred ?? note?.contents.find((item) => item.reviewStatus !== 'rejected');
+  const current = note?.contents.filter(isCurrentContent);
+  const content = current?.find((item) => item.id === note?.preferredContentId) ?? current?.[0];
   const parts = [content?.summary, content?.study?.markdown].map((value) => value?.trim());
   return [...new Set(parts.filter(Boolean))].join('\n\n') || note?.userNote || '';
 }
@@ -58,11 +66,14 @@ export function KnowledgeTree({
   folderId,
   noteId,
   sourceId,
+  graphSection,
   preferences,
   unfiled,
   noteContent,
   revision,
+  onSearch,
   onUpload,
+  settingsLink,
   onRename,
   onFolder,
   onNote,
@@ -78,11 +89,14 @@ export function KnowledgeTree({
   folderId?: string;
   noteId?: string;
   sourceId?: string;
+  graphSection?: string;
   preferences?: Preferences;
   unfiled: boolean;
   noteContent: ReactNode;
   revision: number;
-  onUpload: () => void;
+  onSearch: () => void;
+  onUpload: (paste?: boolean, files?: File[]) => void;
+  settingsLink: ReactNode;
   onRename: () => void;
   onFolder: (folder?: Topic, parent?: string) => void;
   onNote: () => void;
@@ -97,10 +111,21 @@ export function KnowledgeTree({
   const [focusKey, setFocus] = useState('');
   const [preview, setPreview] = useState<string>();
   const [dockedDetails, setDockedDetails] = useState(
-    () =>
-      (localStorage.getItem('chronoscribble.graph.details') ??
-        localStorage.getItem('omniscribe.graph.details')) !== 'closed',
+    () => !!noteId || !!sourceId || localStorage.getItem('chronoscribble.graph.details') === 'open',
   );
+  const [generations, setGenerations] = useState(2);
+  const [tools, setTools] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const [filters, setFilters] = useState(false);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const [drafts, setDrafts] = useState(true);
+  const [inferred, setInferred] = useState(true);
+  const t = translate(lang === 'vi' ? 'vi' : 'en');
+  const empty = !notes.length && !folders.length && !sources.length;
+  const needsReview =
+    sources.filter((s) => s.analysis?.reviewPending).length +
+    notes.filter((note) => note.contents.some((content) => content.reviewStatus === 'pending'))
+      .length;
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenDetails, setFullscreenDetails] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
@@ -116,7 +141,12 @@ export function KnowledgeTree({
         ? 'dark'
         : 'light';
   });
-  const [showAll, setShowAll] = useState(false);
+  const [allMode, setShowAll] = useState(false);
+  const [hops, setHops] = useState('');
+  const [ideaGroup, setIdeaGroup] = useState<string>();
+  const [returnGroup, setReturnGroup] = useState<{ nodeId: string; label: string; hash: string }>();
+  const [groupError, setGroupError] = useState('');
+  const [groupPending, setGroupPending] = useState(false);
   const [outline, setOutline] = useState(false);
   const [activeEdge, setActiveEdge] = useState<GraphEdge>();
   const readingSource = sources.find((source) => source.id === sourceId);
@@ -141,14 +171,126 @@ export function KnowledgeTree({
             ? 'unfiled'
             : 'notebook';
   const selectedId = (kind === 'source' ? sourceId : (noteId ?? folderId)) ?? kind;
+  const showAll = kind === 'notebook' || allMode;
+  const section =
+    graphSection && /^section:[a-f0-9]{24}$/.test(graphSection) && (!showAll || kind === 'notebook')
+      ? graphSection
+      : undefined;
+  function changeSection(id?: string) {
+    const [route, query] = location.hash.slice(1).split('?');
+    const params = new URLSearchParams(showAll && kind !== 'notebook' ? '' : query);
+    if (id) params.set('group', id);
+    else params.delete('group');
+    location.hash =
+      (showAll && kind !== 'notebook' ? root : route) + (params.size ? '?' + params : '');
+  }
   const scope = new URLSearchParams({
     kind: showAll ? 'notebook' : kind,
     lang,
-    depth: showAll ? 'all' : 'limited',
+    depth: 'all',
+    browse: section ?? 'overview',
+    drafts: drafts ? 'show' : 'hide',
   });
-  if (!showAll && kind !== 'notebook' && kind !== 'unfiled') scope.set('id', selectedId);
+  if (!showAll && kind !== 'unfiled') scope.set('id', selectedId);
+  if (!showAll && kind === 'concept' && hops) scope.set('hops', hops);
   const graphUrl = `${npath}/graph/projection?${scope}`;
-  const graph = projection?.url === graphUrl ? projection.view : undefined;
+  const raw = projection?.url === graphUrl ? projection.view : undefined;
+  const priorGroup =
+    !section && !showAll && returnGroup?.nodeId === selectedId ? returnGroup : undefined;
+  const graph = useMemo(() => {
+    if (!raw) return undefined;
+    const shown = new Set<string>();
+    let deeper = raw.hiddenDescendants ?? 0;
+    const visible = raw.nodes.filter((node) => {
+      if (node.id === raw.focusId) return true;
+      if (!drafts && node.draft) return false;
+      if (!showAll && !hops && (node.depth ?? 0) > generations) {
+        deeper++;
+        return false;
+      }
+      if (showAll && excluded.includes(node.clusterId)) return false;
+      return true;
+    });
+    visible.forEach((n) => shown.add(n.id));
+    const edges = raw.edges.filter(
+      (e) => shown.has(e.from) && shown.has(e.to) && (inferred || e.tone !== 'inferred'),
+    );
+    return {
+      ...raw,
+      ...(priorGroup
+        ? { parent: { kind: 'section' as const, id: priorGroup.hash, label: priorGroup.label } }
+        : {}),
+      nodes: visible,
+      edges,
+      hiddenDescendants: deeper,
+      totalNodes: raw.totalNodes - raw.nodes.length + visible.length,
+      totalEdges: raw.totalEdges - raw.edges.length + edges.length,
+    };
+  }, [raw, showAll, hops, generations, excluded, drafts, inferred, priorGroup]);
+  const picked = raw?.nodes.find((n) => n.id === selectedId);
+  const chooseBranch = () => {
+    setShowAll(false);
+    if (kind === 'notebook') {
+      const first = graph?.nodes.find((n) => n.depth === 1);
+      if (first) openNode(first);
+      else toggleOutline();
+    }
+  };
+  const parent = () => {
+    if (section) changeSection();
+    else if (priorGroup) location.hash = priorGroup.hash;
+    else if (graph?.parent) openNode(graph.parent);
+  };
+  useEffect(() => {
+    if (noteId || sourceId) setDetailsOpen(true);
+    if (kind === 'notebook') setShowAll(false);
+    setHops('');
+    setTools(false);
+  }, [noteId, sourceId, folderId, kind]);
+  useEffect(() => {
+    const handle = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        document.querySelector('dialog[open]') ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest('input,textarea,select,[contenteditable]'))
+      )
+        return;
+      if (event.ctrlKey || event.metaKey) {
+        if (event.key.toLowerCase() === 'o') {
+          event.preventDefault();
+          toggleOutline();
+        }
+        return;
+      }
+      if (event.key === 'Backspace' && (section || graph?.parent)) {
+        event.preventDefault();
+        parent();
+      }
+      if (event.key.toLowerCase() === 'a') {
+        if (section) changeSection();
+        setShowAll(true);
+      }
+      if (event.key === 'Escape' && !outline) {
+        if (tools) setTools(false);
+        else if (filters) setFilters(false);
+        else if (detailsOpen) setDetailsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handle);
+    return () => window.removeEventListener('keydown', handle);
+  });
+  const shortcutList = [
+    [t('search'), 'Ctrl K'],
+    [c('Mở dàn ý', 'Open graph outline'), 'Ctrl O'],
+    [c('Di chuyển giữa các nút', 'Move between nodes'), '← ↑ ↓ →'],
+    [c('Mở nút', 'Open node'), 'Enter'],
+    [c('Lên nhánh cha', 'Go to parent branch'), 'Backspace'],
+    [c('Vừa khung', 'Fit graph to view'), 'F'],
+    [c('Tất cả các nút', 'Show all nodes'), 'A'],
+    [c('Đóng bảng', 'Close panel'), 'Esc'],
+  ];
   const showContents = detailsOpen && !noteId && readingSource?.status !== 'ready' && !activeEdge;
   const loadPlacements = showContents && notes.length > 0;
   const folderById = new Map(folders.map((folder) => [folder.id, folder]));
@@ -358,8 +500,32 @@ export function KnowledgeTree({
     : [];
   function openNode(node: Pick<GraphNode, 'kind' | 'id'>) {
     setQuery('');
+    setFilters(false);
+    setTools(false);
+    if (node.kind === 'section') {
+      setActiveEdge(undefined);
+      setOutline(false);
+      changeSection(node.id);
+      return;
+    }
+    if (node.id === selectedId && node.kind !== 'ideaGroup') {
+      setShowAll(false);
+      setActiveEdge(undefined);
+      setDetailsOpen(true);
+      return;
+    }
+    if (node.kind === 'topic' || node.kind === 'unfiled') setDetailsOpen(false);
+    if (node.kind !== 'ideaGroup') {
+      if (raw?.sectionLabel) setShowAll(false);
+      setReturnGroup(
+        raw?.sectionLabel
+          ? { nodeId: node.id, label: raw.sectionLabel, hash: location.hash }
+          : undefined,
+      );
+    }
     setActiveEdge(undefined);
     setOutline(false);
+    setIdeaGroup(node.kind === 'ideaGroup' ? node.id : undefined);
     if (node.kind === 'notebook' && selectedId !== 'notebook') {
       location.hash = root;
       return;
@@ -372,7 +538,23 @@ export function KnowledgeTree({
     }
     if (node.kind === 'unfiled') location.hash = `${root}?view=unfiled`;
   }
+  async function reviewGroup(firstId: string, secondId: string, accepted: boolean) {
+    setGroupPending(true);
+    setGroupError('');
+    try {
+      await api(`${npath}/topics/${folderId}/semantic-group-review`, {
+        method: 'POST',
+        body: { firstId, secondId, accepted },
+      });
+      setRetry((value) => value + 1);
+    } catch (error) {
+      setGroupError((error as Error).message);
+    } finally {
+      setGroupPending(false);
+    }
+  }
   function toggleOutline() {
+    setFilters(false);
     setOutline(!outline);
     requestAnimationFrame(() => {
       if (outline) outlineToggle.current?.focus();
@@ -419,6 +601,7 @@ export function KnowledgeTree({
     return () => window.removeEventListener('keydown', escape);
   }, [outline]);
   const describeNode = (node: GraphNode) => {
+    if (node.kind === 'section') return node.examples?.join(' · ') ?? '';
     if (node.kind === 'concept') return notePreview(noteById.get(node.id));
     const topic = folderById.get(node.id);
     if (node.kind === 'source') return sources.find((item) => item.id === node.id)?.title ?? '';
@@ -449,6 +632,7 @@ export function KnowledgeTree({
         (entry) => ({
           id: entry.id,
           name: entry.name,
+          icon: <NodeIcon item={{ id: entry.id, kind: 'topic', label: entry.name }} size={17} />,
           folder: true,
           href: `#${root}/t/${entry.id}`,
           actionLabel: c(`Mở chủ đề ${entry.name}`, `Open folder ${entry.name}`),
@@ -476,6 +660,7 @@ export function KnowledgeTree({
           return {
             id: note.id,
             name: title,
+            icon: <NodeIcon item={{ id: note.id, kind: 'concept', label: title }} size={17} />,
             folder: children.length > 0,
             href: `#${root}/c/${note.id}`,
             actionLabel: c(`Mở mục đọc ${title}`, `Open note ${title}`),
@@ -535,6 +720,13 @@ export function KnowledgeTree({
       data-contents={!activeEdge && !noteId && !reading}
       hidden={!detailsOpen}
     >
+      <button
+        className="icon-button paper-close"
+        aria-label={c('Đóng chi tiết', 'Close details')}
+        onClick={toggleDetails}
+      >
+        <Icon name="x" size={17} />
+      </button>
       {activeEdge ? (
         <GraphConnection
           edge={activeEdge}
@@ -651,7 +843,12 @@ export function KnowledgeTree({
     </article>
   );
   return (
-    <section className="graph-workspace" data-graph-theme={theme} ref={workspace}>
+    <section
+      className="graph-workspace"
+      data-empty={empty}
+      data-graph-theme={theme}
+      ref={workspace}
+    >
       <Suspense
         fallback={
           <div className="graph-canvas">
@@ -662,6 +859,13 @@ export function KnowledgeTree({
         }
       >
         <GraphCanvas
+          bookId={root.slice(3)}
+          onParent={parent}
+          onExitSection={() => changeSection()}
+          onOpen={() => {
+            setActiveEdge(undefined);
+            setDetailsOpen(true);
+          }}
           view={graph}
           showAll={showAll}
           selectedId={selectedId}
@@ -674,182 +878,539 @@ export function KnowledgeTree({
           }}
           toolbar={
             <>
-              <div className="graph-title">
-                <Icon name="book-open" size={20} />
-                <h1 title={name}>{name}</h1>
-                <button
-                  type="button"
-                  className="graph-tool"
-                  aria-label={c('Đổi tên sổ', 'Rename notebook')}
-                  title={c('Đổi tên sổ', 'Rename notebook')}
-                  onClick={onRename}
-                >
-                  <Icon name="pencil" size={15} />
-                </button>
-              </div>
-              <div className="graph-actions">
-                {!showAll && graph?.parent && (
-                  <button
-                    type="button"
-                    className="graph-tool"
-                    aria-label={c('Lên nhánh cha', 'Go to parent branch')}
-                    title={`${c('Lên nhánh cha', 'Go to parent branch')} · ${graph.parent.label}`}
-                    onClick={() => graph.parent && openNode(graph.parent)}
-                  >
-                    <Icon name="arrow-up" size={16} />
-                  </button>
-                )}
-                {selectedId !== 'notebook' && (
-                  <a href={`#${root}`} data-overview>
-                    {c('Toàn sổ', 'Overview')}
-                  </a>
-                )}
-                <label className="graph-search">
-                  <Icon name="search" size={16} />
-                  <input
-                    aria-label={c('Tìm để mở trên đồ thị', 'Find on graph')}
-                    placeholder={c('Tìm trên đồ thị', 'Find on graph')}
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' && suggested[0]) openNode(suggested[0]);
-                      if (event.key === 'ArrowDown' && suggested.length) {
-                        event.preventDefault();
-                        results.current?.querySelector('button')?.focus();
+              <nav className="graph-title">
+                <a href={'#' + root} aria-label={t('tree')}>
+                  <h1>{name}</h1>
+                </a>
+              </nav>
+              {!empty && (
+                <div className="view-bar">
+                  <div className="view-switch capsule">
+                    <button
+                      aria-label={
+                        raw?.scopeNodes || section
+                          ? c('Tổng quan', 'Overview')
+                          : c('Hiện tất cả nút', 'Show all nodes')
                       }
-                      if (event.key === 'Escape') setQuery('');
-                    }}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="graph-tool"
-                  ref={outlineToggle}
-                  onClick={toggleOutline}
-                  aria-expanded={outline}
-                  aria-controls={`${heading}-outline`}
-                  aria-label={c('Dàn ý', 'Outline')}
-                  title={c('Dàn ý', 'Outline')}
-                >
-                  <Icon name="list-tree" size={16} />
-                </button>
-                <button
-                  className="graph-tool"
-                  type="button"
-                  aria-label={c('Hiện tất cả nút', 'Show all nodes')}
-                  aria-pressed={showAll}
-                  onClick={() => setShowAll(!showAll)}
-                  title={c('Hiện tất cả nút', 'Show all nodes')}
-                >
-                  <Icon name="layers" size={16} />
-                  <span className="graph-tool-label">{c('Hiện tất cả', 'Show all')}</span>
-                </button>
-                <button
-                  className="graph-tool"
-                  type="button"
-                  aria-label={c('Vùng chi tiết', 'Details panel')}
-                  title={c('Vùng chi tiết', 'Details panel')}
-                  aria-controls={`${heading}-details`}
-                  aria-pressed={detailsOpen}
-                  onClick={toggleDetails}
-                >
-                  <Icon name="panel-right" size={16} />
-                </button>
-                <button
-                  className="graph-tool"
-                  type="button"
-                  aria-label={themeLabel}
-                  title={themeLabel}
-                  onClick={toggleTheme}
-                >
-                  {theme === 'dark' ? (
-                    <Icon name="sun" size={16} />
-                  ) : (
-                    <Icon name="moon" size={16} />
+                      aria-pressed={showAll && !section}
+                      onClick={() => {
+                        if (section) changeSection();
+                        else if (kind !== 'notebook') setShowAll(!showAll);
+                        else setExcluded([]);
+                      }}
+                    >
+                      <Icon name="graph" size={18} />
+                      {raw?.scopeNodes || section
+                        ? c('Tổng quan', 'Overview')
+                        : c('Tất cả', 'All nodes')}
+                    </button>
+                    <button aria-pressed={!showAll || !!section} onClick={chooseBranch}>
+                      <Icon name="selection-all" size={18} />
+                      {c('Theo nút', 'By node')}
+                    </button>
+                  </div>
+                  {!showAll && (
+                    <div className="generations capsule">
+                      <span>{c('Thế hệ', 'Generations')}</span>
+                      {[1, 2, 3].map((i) => (
+                        <button
+                          key={i}
+                          aria-pressed={generations === i && !hops}
+                          onClick={() => {
+                            setHops('');
+                            setGenerations(i);
+                          }}
+                        >
+                          {i}
+                        </button>
+                      ))}
+                    </div>
                   )}
-                </button>
-                {document.fullscreenEnabled && (
-                  <button
-                    className="graph-tool"
-                    type="button"
-                    aria-label={fullscreenLabel}
-                    title={fullscreenLabel}
-                    onClick={() => void toggleFullscreen()}
-                  >
-                    {fullscreen ? (
-                      <Icon name="exit-fullscreen" size={16} />
+                  <div className="view-caption">
+                    {raw?.sectionLabel ? (
+                      <button
+                        className="section-back"
+                        onClick={() => changeSection()}
+                        title={raw.sectionLabel}
+                      >
+                        <Icon name="arrow-bend-up-left" size={16} />
+                        <strong>{raw.sectionLabel}</strong>
+                        <span>
+                          {raw.totalNodes - 1} {c('mục', 'items')}
+                        </span>
+                      </button>
+                    ) : raw?.scopeNodes ? (
+                      <>
+                        {raw.nodes.filter((n) => n.kind === 'section').length} {c('nhóm', 'groups')}{' '}
+                        · {raw.scopeNodes} {c('nút', 'nodes')}
+                      </>
+                    ) : showAll ? (
+                      <>
+                        {raw?.totalNodes ?? 0} {c('nút', 'nodes')} · {sources.length}{' '}
+                        {c('tài liệu', sources.length === 1 ? 'document' : 'documents')}
+                      </>
                     ) : (
-                      <Icon name="fullscreen" size={16} />
+                      <>
+                        <a href={'#' + root} aria-label={c('Toàn sổ', 'Overview')}>
+                          {name}
+                        </a>
+                        {path
+                          .filter((item) => item.id !== selectedId)
+                          .slice(-2)
+                          .map((item) => (
+                            <a
+                              className="ancestor"
+                              key={item.id}
+                              href={'#' + root + '/t/' + item.id}
+                            >
+                              <Icon name="caret-right" size={13} /> {item.name}
+                            </a>
+                          ))}
+                        <Icon name="caret-right" size={13} />
+                        <strong>{(picked?.label ?? readingSource?.title)?.normalize('NFC')}</strong>
+                      </>
                     )}
-                  </button>
+                  </div>
+                </div>
+              )}
+              <nav className="graph-actions">
+                {!empty && (
+                  <div className="capsule">
+                    <button
+                      className="graph-tool"
+                      aria-label={t('search')}
+                      title={t('search')}
+                      onClick={onSearch}
+                    >
+                      <Icon name="search" size={19} />
+                    </button>
+                    <button
+                      className="graph-tool"
+                      ref={outlineToggle}
+                      onClick={toggleOutline}
+                      aria-expanded={outline}
+                      aria-controls={heading + '-outline'}
+                      title={c('Dàn ý', 'Outline')}
+                      aria-label={c('Dàn ý', 'Outline')}
+                    >
+                      <Icon name="list-tree" size={19} />
+                    </button>
+                    <button
+                      className="graph-tool"
+                      aria-label={c('Bộ lọc đồ thị', 'Graph filters')}
+                      title={c('Bộ lọc đồ thị', 'Graph filters')}
+                      aria-expanded={filters}
+                      onClick={() => {
+                        setOutline(false);
+                        setFilters(!filters);
+                      }}
+                    >
+                      <Icon name="faders" size={20} />
+                    </button>
+                    <button
+                      className="graph-tool"
+                      aria-label={c('Vùng chi tiết', 'Details panel')}
+                      title={c('Vùng chi tiết', 'Details panel')}
+                      aria-pressed={detailsOpen}
+                      onClick={toggleDetails}
+                    >
+                      <Icon name="panel-right" size={20} />
+                    </button>
+                    <button
+                      className="graph-tool"
+                      onClick={toggleTheme}
+                      aria-label={themeLabel}
+                      title={themeLabel}
+                    >
+                      <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={19} />
+                    </button>
+                    {document.fullscreenEnabled && (
+                      <button
+                        className="graph-tool"
+                        onClick={() => void toggleFullscreen()}
+                        aria-label={fullscreenLabel}
+                        title={fullscreenLabel}
+                      >
+                        <Icon name={fullscreen ? 'exit-fullscreen' : 'fullscreen'} size={19} />
+                      </button>
+                    )}
+                  </div>
                 )}
-                <button
-                  className="graph-tool"
-                  type="button"
-                  aria-label={c('Tạo chủ đề', 'Create folder')}
-                  title={c('Tạo chủ đề', 'Create folder')}
-                  onClick={() => onFolder()}
-                >
-                  <Icon name="folder-add" size={16} />
-                </button>
-                <button
-                  className="primary graph-upload"
-                  type="button"
-                  onClick={onUpload}
-                  aria-label={c('Thêm tài liệu', 'Add documents')}
-                  title={c('Thêm tài liệu', 'Add documents')}
-                >
-                  <Icon name="add" size={16} />
-                  <span className="graph-tool-label">{c('Thêm tài liệu', 'Add documents')}</span>
-                </button>
-              </div>
+                {settingsLink}
+              </nav>
             </>
           }
           details={details}
           legend={
-            <div className="graph-legend">
-              <span>
-                <i data-edge="hierarchy" />
-                {c('Chủ đề', 'Hierarchy')}
-              </span>
-              <span>
-                <i data-edge="relation" />
-                {c('Đã duyệt', 'Reviewed')}
-              </span>
-              <span>
-                <i data-edge="pending" />
-                {c('Chờ duyệt', 'Pending')}
-              </span>
-              <span>
-                <i data-edge="inferred" />
-                {c('Suy luận', 'Inferred')}
-              </span>
-              <span>
-                <i data-edge="suggestion" />
-                {c('Gợi ý AI', 'AI suggestion')}
-              </span>
-              {graph &&
-                (graph.nodes.length < graph.totalNodes ||
-                  graph.edges.length < graph.totalEdges) && (
-                  <span role="status">
-                    {c(
-                      `${graph.nodes.length}/${graph.totalNodes} nút · ${graph.edges.length}/${graph.totalEdges} cạnh. Tìm để mở thêm.`,
-                      `${graph.nodes.length}/${graph.totalNodes} nodes · ${graph.edges.length}/${graph.totalEdges} edges. Search to open more.`,
+            <>
+              {!empty && (
+                <>
+                  <button
+                    className="shortcut-trigger"
+                    aria-label={c('Phím tắt', 'Keyboard shortcuts')}
+                    onClick={() => setShortcuts(true)}
+                  >
+                    <Icon name="keyboard" size={21} />
+                    <span>{c('Phím tắt', 'Shortcuts')}</span>
+                  </button>
+                  <div className="graph-dock">
+                    {tools && (
+                      <div className="more-tools">
+                        <div className="row-heading">
+                          <strong>{c('Công cụ khác', 'More tools')}</strong>
+                          <button
+                            className="icon-button"
+                            onClick={() => setTools(false)}
+                            aria-label={t('close')}
+                          >
+                            <Icon name="x" size={16} />
+                          </button>
+                        </div>
+                        <button
+                          onClick={() => {
+                            setTools(false);
+                            setActiveEdge(undefined);
+                            setDetailsOpen(true);
+                            location.hash = root;
+                          }}
+                        >
+                          <Icon name="book-open" size={18} />
+                          {c('Tổng quan sổ', 'Notebook overview')}
+                        </button>
+                        <button
+                          className="mobile-extra"
+                          onClick={() => {
+                            setTools(false);
+                            onSearch();
+                          }}
+                        >
+                          <Icon name="search" size={18} />
+                          {t('search')}
+                        </button>
+                        <a className="mobile-extra" href={'#' + root + '/topics'}>
+                          <Icon name="folders" size={18} />
+                          {t('topics')}
+                        </a>
+                        <a className="mobile-extra" href={'#' + root + '/diagrams'}>
+                          <Icon name="diagrams" size={18} />
+                          {t('diagrams')}
+                        </a>
+                        <a className="mobile-extra" href={'#' + root + '/review'}>
+                          <Icon name="list-checks" size={18} />
+                          {t('review')}
+                        </a>
+                        <button
+                          onClick={() => {
+                            setTools(false);
+                            onRename();
+                          }}
+                        >
+                          <Icon name="pencil" size={18} />
+                          {t('rename')}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setTools(false);
+                            onFolder();
+                          }}
+                        >
+                          <Icon name="folder-add" size={18} />
+                          {t('newTopic')}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setTools(false);
+                            onNote();
+                          }}
+                        >
+                          <Icon name="lightbulb" size={18} />
+                          {t('newConcept')}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setTools(false);
+                            onUpload(true);
+                          }}
+                        >
+                          <Icon name="paste" size={18} />
+                          {t('paste')}
+                        </button>
+                        <a href={'#' + root + '/activity'}>
+                          <Icon name="activity" size={18} />
+                          {t('activity')}
+                        </a>
+                        <button
+                          onClick={() => {
+                            setTools(false);
+                            setShortcuts(true);
+                          }}
+                        >
+                          <Icon name="keyboard" size={18} />
+                          {c('Phím tắt', 'Keyboard shortcuts')}
+                        </button>
+                      </div>
                     )}
-                  </span>
-                )}
-              {!!graph?.hiddenDescendants && (
-                <span role="status">
-                  {c(
-                    `${graph.hiddenDescendants} nút sâu hơn`,
-                    `${graph.hiddenDescendants} deeper ${graph.hiddenDescendants === 1 ? 'node' : 'nodes'}`,
-                  )}
-                </span>
+                    <nav className="dock-nav capsule" aria-label={t('menu')}>
+                      <a className="mobile-graph" href={'#' + root} aria-label={t('tree')}>
+                        <Icon name="graph" size={19} />
+                        {c('Đồ thị', 'Graph')}
+                      </a>
+                      <button
+                        className="primary graph-upload"
+                        aria-label={t('add')}
+                        title={t('add')}
+                        onClick={() => onUpload()}
+                      >
+                        <Icon name="add" size={18} />
+                        {c('Thêm', 'Add')}
+                      </button>
+                      <a
+                        href={'#' + root + '/documents'}
+                        aria-label={t('documents')}
+                        title={t('documents')}
+                      >
+                        <Icon name="documents" size={18} />
+                        {c('Tài liệu', 'Files')}
+                      </a>
+                      <a className="dock-extra" href={'#' + root + '/topics'} title={t('topics')}>
+                        <Icon name="folders" size={18} />
+                        {t('topics')}
+                      </a>
+                      <a href={'#' + root + '/concepts'} title={t('concepts')}>
+                        <Icon name="shapes" size={18} />
+                        {t('concepts')}
+                      </a>
+                      <a
+                        className="dock-extra"
+                        href={'#' + root + '/diagrams'}
+                        title={t('diagrams')}
+                      >
+                        <Icon name="diagrams" size={18} />
+                        {t('diagrams')}
+                      </a>
+                      <a className="dock-extra" href={'#' + root + '/review'} title={t('review')}>
+                        <Icon name="list-checks" size={18} />
+                        {c('Duyệt', 'Review')}
+                        {!!needsReview && <b>{needsReview}</b>}
+                      </a>
+                      <button
+                        aria-label={c('Công cụ khác', 'More tools')}
+                        title={c('Công cụ khác', 'More tools')}
+                        aria-expanded={tools}
+                        onClick={() => setTools(!tools)}
+                      >
+                        <Icon name="dots-three" size={23} />
+                        <span>{c('Khác', 'More')}</span>
+                      </button>
+                    </nav>
+                    <div className="dock-bottom">
+                      <img src={guide} alt="" />
+                      <form
+                        className="graph-search capsule"
+                        role="search"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (query.trim())
+                            location.hash = root + '/search/' + encodeURIComponent(query.trim());
+                        }}
+                      >
+                        <Icon name="sparkle" size={24} />
+                        <input
+                          aria-label={t('search')}
+                          placeholder={t('search')}
+                          value={query}
+                          onChange={(e) => setQuery(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') setQuery('');
+                            if (e.key === 'ArrowDown' && suggested.length) {
+                              e.preventDefault();
+                              results.current?.querySelector('button')?.focus();
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onFolder()}
+                          aria-label={c('Tạo chủ đề', 'Create folder')}
+                          title={t('newTopic')}
+                        >
+                          <Icon name="folder-add" size={17} />
+                          <span>{t('newTopic')}</span>
+                        </button>
+                        <button aria-label={c('Tìm kiếm', 'Search')}>
+                          <Icon name="arrow-up" size={22} />
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                </>
               )}
-            </div>
+              {shortcuts && (
+                <Modal
+                  title={c('Phím tắt', 'Keyboard shortcuts')}
+                  onClose={() => setShortcuts(false)}
+                >
+                  {shortcutList.map(([title, key]) => (
+                    <div className="shortcut-row" key={key}>
+                      {title}
+                      <kbd>{key}</kbd>
+                    </div>
+                  ))}
+                </Modal>
+              )}
+              <div className="graph-legend">
+                {filters && (
+                  <aside className="graph-filters">
+                    <div className="row-heading">
+                      <h2>{c('Bộ lọc đồ thị', 'Graph filters')}</h2>
+                      <button
+                        className="icon-button"
+                        onClick={() => setFilters(false)}
+                        aria-label={t('close')}
+                      >
+                        <Icon name="x" size={18} />
+                      </button>
+                    </div>
+                    {showAll &&
+                      raw?.nodes
+                        .filter((n) => n.depth === 1)
+                        .map((n) => (
+                          <label key={n.id}>
+                            <input
+                              type="checkbox"
+                              checked={!excluded.includes(n.clusterId)}
+                              onChange={() =>
+                                setExcluded(
+                                  excluded.includes(n.clusterId)
+                                    ? excluded.filter((id) => id !== n.clusterId)
+                                    : [...excluded, n.clusterId],
+                                )
+                              }
+                            />
+                            {n.label}
+                          </label>
+                        ))}
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={inferred}
+                        onChange={() => setInferred(!inferred)}
+                      />
+                      {c('Liên kết suy luận', 'Show inferred links')}
+                    </label>
+                    <label>
+                      <input type="checkbox" checked={drafts} onChange={() => setDrafts(!drafts)} />
+                      {c('Khái niệm nháp', 'Show draft concepts')}
+                    </label>
+                    {!showAll && kind === 'concept' && (
+                      <label>
+                        {c('Số bước quan hệ', 'Relationship hops')}
+                        <select value={hops} onChange={(e) => setHops(e.target.value)}>
+                          <option value="">{c('Phân cấp', 'Hierarchy')}</option>
+                          {[1, 2, 3].map((i) => (
+                            <option key={i}>{i}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <div className="legend-key">
+                      <span>
+                        <i data-edge="hierarchy" />
+                        {c('Chủ đề', 'Hierarchy')}
+                      </span>
+                      <span>
+                        <i data-edge="relation" />
+                        {c('Đã duyệt', 'Reviewed')}
+                      </span>
+                      <span>
+                        <i data-edge="pending" />
+                        {c('Chờ duyệt', 'Pending')}
+                      </span>
+                      <span>
+                        <i data-edge="inferred" />
+                        {c('Suy luận', 'Inferred')}
+                      </span>
+                      <span>
+                        <i data-edge="suggestion" />
+                        {c('Gợi ý AI', 'AI suggestion')}
+                      </span>
+                    </div>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        setExcluded([]);
+                        setDrafts(true);
+                        setInferred(true);
+                        setHops('');
+                      }}
+                    >
+                      {c('Đặt lại', 'Reset')}
+                    </button>
+                  </aside>
+                )}
+                {graph &&
+                  (graph.nodes.length < graph.totalNodes ||
+                    graph.edges.length < graph.totalEdges) && (
+                    <span role="status">
+                      {c(
+                        `${graph.nodes.length}/${graph.totalNodes} nút · ${graph.edges.length}/${graph.totalEdges} cạnh. Tìm để mở thêm.`,
+                        `${graph.nodes.length}/${graph.totalNodes} nodes · ${graph.edges.length}/${graph.totalEdges} edges. Search to open more.`,
+                      )}
+                    </span>
+                  )}
+                {!!graph?.hiddenDescendants && (
+                  <button
+                    className="deeper-nodes"
+                    onClick={() => {
+                      if (generations < 3 && !hops) setGenerations(generations + 1);
+                      else setShowAll(true);
+                    }}
+                  >
+                    {c(
+                      `${graph.hiddenDescendants} nút sâu hơn`,
+                      `${graph.hiddenDescendants} deeper ${graph.hiddenDescendants === 1 ? 'node' : 'nodes'}`,
+                    )}
+                  </button>
+                )}
+              </div>
+            </>
           }
         >
+          {empty && (
+            <div className="empty-notebook">
+              <div
+                className="start-card"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  onUpload(false, Array.from(e.dataTransfer.files));
+                }}
+              >
+                <img src={welcome} alt="" />
+                <h2>{t('start')}</h2>
+                <p>
+                  {c(
+                    'Thả tệp PDF có văn bản, Markdown hoặc TXT vào đây.',
+                    'Drop a text PDF, Markdown or TXT file here.',
+                  )}
+                  <small>{c('Tối đa 50 MiB mỗi tệp', 'Up to 50 MiB per file')}</small>
+                </p>
+                <div>
+                  <button className="primary" aria-label={t('add')} onClick={() => onUpload()}>
+                    <Icon name="folder-open" size={18} />
+                    {t('browse')}
+                  </button>
+                  <button className="secondary" onClick={() => onUpload(true)}>
+                    <Icon name="paste" size={18} />
+                    {t('paste')}
+                  </button>
+                </div>
+              </div>
+              <button onClick={() => onFolder()}>
+                {c('Tạo chủ đề trước', 'Create a topic first')}
+              </button>
+            </div>
+          )}
           {query.trim() && (
             <div
               ref={results}
@@ -871,6 +1432,66 @@ export function KnowledgeTree({
               {!suggested.length && <p>{c('Không tìm thấy mục phù hợp.', 'No matching items.')}</p>}
             </div>
           )}
+          {ideaGroup && graph?.ideaGroups?.[ideaGroup] && (
+            <section
+              className="graph-results"
+              aria-label={c('Các ý cùng nhóm', 'Ideas in this group')}
+            >
+              <button type="button" onClick={() => setIdeaGroup(undefined)}>
+                {c('Đóng', 'Close')}
+              </button>
+              {graph.ideaGroups[ideaGroup].map((id) => (
+                <button key={id} type="button" onClick={() => openNode({ id, kind: 'concept' })}>
+                  {nameFor(id)}
+                </button>
+              ))}
+            </section>
+          )}
+          {!ideaGroup && folderId && !!graph?.groupReviews?.length && (
+            <details className="graph-results">
+              <summary>{c('Gom ý giữa tài liệu', 'Group ideas across documents')}</summary>
+              {graph.groupReviews.map((review) => (
+                <div key={`${review.firstId}:${review.secondId}`}>
+                  <button
+                    type="button"
+                    onClick={() => openNode({ id: review.firstId, kind: 'concept' })}
+                  >
+                    {review.firstLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openNode({ id: review.secondId, kind: 'concept' })}
+                  >
+                    {review.secondLabel}
+                  </button>
+                  {review.state === 'needs_review' && (
+                    <small>
+                      {c(
+                        'Cần duyệt lại. Bỏ nhóm cũ và duyệt đề xuất mới khi có.',
+                        'Review again. Remove the old grouping and review the new suggestion when available.',
+                      )}
+                    </small>
+                  )}
+                  <button
+                    type="button"
+                    disabled={groupPending}
+                    onClick={() =>
+                      void reviewGroup(
+                        review.firstId,
+                        review.secondId,
+                        review.state === 'suggested',
+                      )
+                    }
+                  >
+                    {review.state === 'suggested'
+                      ? c('Duyệt gom', 'Approve grouping')
+                      : c('Bỏ gom', 'Remove grouping')}
+                  </button>
+                </div>
+              ))}
+              {groupError && <p role="alert">{groupError}</p>}
+            </details>
+          )}
           {graphError && (
             <div className="graph-message" role="alert">
               <span>{graphError}</span>
@@ -881,7 +1502,7 @@ export function KnowledgeTree({
           )}
           {fullscreenError && (
             <p className="graph-message" role="alert">
-              {c('Kh?ng m? ???c ch? ?? to?n m?n h?nh.', 'Could not open full screen.')}
+              {c('Không mở được chế độ toàn màn hình.', 'Could not open full screen.')}
             </p>
           )}
           {!graph && !graphError && !fullscreenError && (
@@ -985,11 +1606,10 @@ export function KnowledgeTree({
                             />
                           )}
                         </span>
-                        {node.kind === 'folder' ? (
-                          <Icon name="folder" size={16} />
-                        ) : (
-                          <Icon name="lightbulb" size={16} />
-                        )}
+                        <NodeIcon
+                          item={{ ...node, kind: node.kind === 'folder' ? 'topic' : 'concept' }}
+                          size={17}
+                        />
                         <span>{node.label}</span>
                       </a>
                       {current && (

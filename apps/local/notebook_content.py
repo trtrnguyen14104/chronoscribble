@@ -5,6 +5,7 @@ from collections import defaultdict
 
 from .contracts import Reply, compact, match_revision, new_id, require, stamp
 from .graph import concept_hierarchy, project, resolve_concept
+from . import semantic_topics, study_extraction
 
 SEARCH_SOURCES = """
     SELECT s.rowid AS row_id,s.id,s.title,COALESCE(t.text,'') text
@@ -48,6 +49,7 @@ class NotebookContent:
             "getKnowledgeGraph": self.graph,
             "listRelations": self.list_relations,
             "getGraphRelation": self.get_graph_relation,
+            "reviewSemanticGroup": self.review_semantic_group,
             "listKnowledgeChanges": self.history,
         }
 
@@ -123,6 +125,25 @@ class NotebookContent:
     def review_fields(row):
         return {"reviewer": row["reviewer"], "reviewedAt": row["reviewed_at"]} if row["reviewer"] else {}
 
+    def evidence_fields(self, row, *, relation=False):
+        table, field = (("relation_claim_evidence", "claim_id") if relation
+                        else ("concept_content_evidence", "content_id"))
+        citations = self.store.all(f"""
+            SELECT ce.evidence_id, s.active_revision_id IS NOT k.source_revision_id superseded,
+                   s.status<>'ready' unavailable
+            FROM {table} ce JOIN evidence e ON e.id=ce.evidence_id
+            JOIN chunks k ON k.id=e.chunk_id JOIN source_revisions r ON r.id=k.source_revision_id
+            JOIN sources s ON s.id=r.source_id WHERE ce.{field}=? ORDER BY ce.evidence_id""", row["id"])
+        lifecycle = "active"
+        if any(c["superseded"] for c in citations):
+            lifecycle = "superseded"
+        elif any(c["unavailable"] for c in citations) or (not citations and row["origin"] != "user"):
+            lifecycle = "unavailable"
+        # A quote match, classifier vote or human approval is not a verifier result.
+        return {"evidenceIds": [c["evidence_id"] for c in citations], "origin": row["origin"],
+                "verificationStatus": "unverified", "lifecycleStatus": lifecycle,
+                "reviewStatus": row["review_status"], **self.review_fields(row)}
+
     def concept(self, notebook, concept_id):
         row = self.store.one("SELECT * FROM concepts WHERE notebook_id=? AND id=? AND status='active'",
                              notebook, concept_id)
@@ -139,15 +160,15 @@ class NotebookContent:
                                       ORDER BY cc.id<>?,cc.origin<>'user',cc.id""",
                                       notebook, concept_id, row["preferred_content_id"] or "",
                                       ):
+            fields = self.evidence_fields(content)
+            stale = (content["origin"] == "extracted" and content["review_status"] == "accepted"
+                     and fields["lifecycleStatus"] != "active")
             contents.append({
                 "id": content["id"], "lang": content["lang"], "name": content["name"], "summary": content["summary"],
-                "contentStatus": content["content_status"], "origin": content["origin"],
-                "reviewStatus": content["review_status"], **self.review_fields(content),
+                "contentStatus": content["content_status"], **fields,
                 **({"study": {"kind": content["kind"], "level": content["level"], "markdown": content["markdown"]}}
                    if content["kind"] is not None else {}),
-                "evidenceIds": [r[0] for r in self.store.all(
-                    "SELECT evidence_id FROM concept_content_evidence WHERE content_id=? ORDER BY evidence_id", content["id"],
-                )],
+                **({"needsSourceReview": True} if stale else {}),
             })
         return {
             "id": row["id"], "notebookId": notebook, "names": json.loads(row["names_json"]),
@@ -184,6 +205,7 @@ class NotebookContent:
         notebook, concept_id = p["notebookId"], new_id()
         self.store.run("INSERT INTO concepts VALUES (?,?,?,'mentioned_only','active',NULL,NULL,?,1)",
                        concept_id, notebook, compact(data["names"]), data["userNote"])
+        study_extraction.record_name_edits(self.store, notebook, concept_id, {}, data["names"])
         if "mention" in data:
             mention = data["mention"]
             chunk = self.store.one("SELECT text FROM chunks WHERE id=? AND notebook_id=?", mention["chunkId"], notebook)
@@ -207,18 +229,21 @@ class NotebookContent:
         for source in source_ids or []:
             require(self.store.one("SELECT 1 FROM sources WHERE notebook_id=? AND id=? AND status<>'deleted'", notebook, source),
                     404, "NOT_FOUND", "Source not found.")
+        names = data.get("names", before["names"])
+        study_extraction.record_name_edits(self.store, notebook, concept_id, before["names"], names)
         self.store.run("UPDATE concepts SET names_json=?,user_note=?,revision=revision+1 WHERE id=? AND notebook_id=?",
-                       compact(data.get("names", before["names"])), data.get("userNote", before["userNote"]),
+                       compact(names), data.get("userNote", before["userNote"]),
                        concept_id, notebook)
         if "summary" in data:
-            lang = data.get("summaryLang") or next(iter(before["names"]), "vi")
-            name = before["names"].get(lang) or next(iter(before["names"].values()))
+            lang = data.get("summaryLang") or next(iter(names), "vi")
+            name = names.get(lang) or next(iter(names.values()))
             summary = data["summary"].strip()
             require(summary, 422, "INVALID_REQUEST", "Enter a summary before saving.")
             previous = next((item for item in before["contents"] if item["lang"] == lang), None)
             if previous and previous["origin"] == "user":
                 content = previous["id"]
-                self.store.run("UPDATE concept_contents SET summary=?,reviewed_at=? WHERE id=?", summary, stamp(), content)
+                self.store.run("UPDATE concept_contents SET name=?,summary=?,reviewed_at=? WHERE id=?",
+                               name, summary, stamp(), content)
             else:
                 content = new_id()
                 self.store.run("INSERT INTO concept_contents VALUES (?,?,?,?,?,?,'explained','user','accepted','local_owner',?)",
@@ -388,21 +413,29 @@ class NotebookContent:
         require(kind in ("notebook", "unfiled") or focus, 400, "INVALID_REQUEST", "Choose an item to open.")
         if kind == "concept":
             focus = resolve_concept(self.store, notebook, focus)
-        return project(self.store, notebook, kind, focus, request.query.get("lang", "vi"), request.query.get("depth"))
+        hops = request.query.get("hops")
+        require(hops is None or (kind == "concept" and hops in ("1", "2", "3")), 400,
+                "INVALID_REQUEST", "Select a concept and a distance from one to three hops.")
+        return project(self.store, notebook, kind, focus, request.query.get("lang", "vi"),
+                       request.query.get("depth"), int(hops) if hops is not None else None,
+                       request.query.get("browse"), request.query.get("drafts") == "hide")
+
+    def review_semantic_group(self, _, p, body):
+        semantic_topics.review(self.store, p["notebookId"], p["topicId"], body["firstId"],
+                               body["secondId"], body["accepted"])
+        return Reply(status=204)
 
     def relation_view(self, notebook, row):
         claims = []
         edge_type = row["type"]
-        for claim in self.store.all("""SELECT c.*,sc.type,sc.note,sc.structural FROM relation_claims c
-                                     LEFT JOIN study_claims sc ON sc.claim_id=c.id WHERE relation_id=? ORDER BY c.id""",
+        for claim in self.store.all("""SELECT c.*,COALESCE(sr.type,sc.type) AS type,sc.note,sc.structural
+                                     FROM relation_claims c LEFT JOIN study_claims sc ON sc.claim_id=c.id
+                                     LEFT JOIN semantic_relations sr ON sr.claim_id=c.id
+                                     WHERE relation_id=? ORDER BY c.id""",
                                     row["id"]):
             edge_type = claim["type"] or edge_type
-            claims.append({"id": claim["id"], "origin": claim["origin"], "reviewStatus": claim["review_status"],
-                           **({"note": claim["note"], "structural": bool(claim["structural"])} if claim["type"] else {}),
-                           **self.review_fields(claim), "evidenceIds": [r[0] for r in self.store.all(
-                               "SELECT evidence_id FROM relation_claim_evidence WHERE claim_id=? ORDER BY evidence_id",
-                               claim["id"],
-                           )]})
+            claims.append({"id": claim["id"], **self.evidence_fields(claim, relation=True),
+                           **({"note": claim["note"], "structural": bool(claim["structural"])} if claim["type"] else {})})
         return {"id": row["id"], "notebookId": notebook, "fromConceptId": row["from_concept_id"],
                 "toConceptId": row["to_concept_id"], "type": edge_type, "labels": json.loads(row["labels_json"]),
                 "revision": row["revision"], "claims": claims}

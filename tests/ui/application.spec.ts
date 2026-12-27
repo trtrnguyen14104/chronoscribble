@@ -1,8 +1,15 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { setUiLanguage } from '../fixtures/ui-language.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { join } from 'node:path';
 import { configureFixtureModel, test } from '../fixtures/python-backend.ts';
+
+// The graph starts full-width. Open the inspector before working with the file tree.
+async function openNotebookContents(page: Page) {
+  const toggle = page.getByRole('button', { name: /^(Details panel|Vùng chi tiết)$/ });
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-pressed')) === 'false') await toggle.click();
+}
 
 test('pasted rich text reads as Markdown while citations use the saved text', async ({
   app,
@@ -99,7 +106,9 @@ test('confirm document and notebook deletion from the application', async ({ app
   await dialog.getByRole('button', { name: 'Confirm deletion' }).click();
   await expect(page.getByRole('heading', { name: 'Notebook to delete' })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'A home for your curiosity.' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Your first notebook starts here.' }),
+  ).toBeVisible();
 });
 
 test('application-only journey: library → ingest → reader → notes → topics → search → vi/en → responsive', async ({
@@ -147,6 +156,7 @@ test('application-only journey: library → ingest → reader → notes → topi
     );
   await page.getByRole('button', { name: 'Nhập tài liệu', exact: true }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
+  await openNotebookContents(page);
   await page.getByRole('link', { name: /MQTT và Publish\/Subscribe/ }).click();
   const reader = page.getByRole('textbox', { name: 'MQTT và Publish/Subscribe', exact: true });
   await expect(reader).toHaveValue(/Đăng ký chủ đề/);
@@ -217,6 +227,7 @@ test('application-only journey: library → ingest → reader → notes → topi
     .getByRole('region', { name: 'Đồ thị tri thức' })
     .getByRole('button', { name: /^Giao thức nhắn tin \d+$/ })
     .click();
+  await openNotebookContents(page);
   await expect(page.getByRole('link', { name: /MQTT và Publish\/Subscribe/ })).toBeVisible();
   const search = page.getByRole('textbox', { name: 'Tìm trong sổ kiến thức…', exact: true });
   await search.fill('dang ky');
@@ -250,6 +261,7 @@ test('application-only journey: library → ingest → reader → notes → topi
     .getByRole('navigation')
     .getByRole('link', { name: 'Đồ thị tri thức', exact: true })
     .click();
+  await openNotebookContents(page);
   await expect(page.getByRole('link', { name: /pubsub.md/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/dashboard-vi-desktop.png', fullPage: true });
   await expect(page.locator('body')).not.toContainText(
@@ -281,6 +293,20 @@ test('application-only journey: library → ingest → reader → notes → topi
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
+    if (width <= 820) {
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const controls = document.querySelector('.graph-controls')!.getBoundingClientRect();
+            const nodes = Array.from(document.querySelectorAll('.graph-node'));
+            return (
+              nodes.length > 0 &&
+              nodes.every((node) => node.getBoundingClientRect().bottom < controls.top)
+            );
+          }),
+        )
+        .toBe(true);
+    }
     await page.screenshot({ path: `test-results/dashboard-en-${width}.png`, fullPage: true });
   }
   await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
@@ -566,7 +592,8 @@ test('notebook file tree opens nested content and renders note tables in the hov
   const graph = page.getByRole('region', { name: 'Knowledge graph' });
   await expect(graph.getByRole('heading', { name: 'Protocol notebook' })).toBeVisible();
   const nodes = graph.getByRole('group', { name: 'Nodes and connections' });
-  const viewport = nodes.locator('[data-graph-viewport]');
+  // The empty screen keeps its graph mounted behind the import surface.
+  const viewport = graph.locator('[data-graph-viewport]');
   await expect(viewport).toHaveAttribute('transform', /^translate\(/);
   const initialTransform = (await viewport.getAttribute('transform')) ?? '';
   const notebookId = new URL(page.url()).hash.split('/')[2];
@@ -610,6 +637,7 @@ test('notebook file tree opens nested content and renders note tables in the hov
   await expect(node).toBeVisible();
   await expect(viewport).not.toHaveAttribute('transform', initialTransform);
 
+  await openNotebookContents(page);
   const contents = page.getByRole('navigation', { name: 'Notebook contents' });
   const folder = contents.getByRole('button', { name: 'Protocols', exact: true });
   await expect(folder).toHaveAttribute('aria-expanded', 'false');
@@ -700,22 +728,32 @@ test('analysis publishes draft concepts with source evidence and tracks automati
     const automatic = page.getByRole('checkbox', { name: 'Tự động phân tích tài liệu mới' });
     await expect(automatic).toBeChecked();
     await expect(page.locator('#model-analysis-notice')).toContainText('Jev');
+    model.failNextJevProbe();
+    await page.getByRole('button', { name: 'Kiểm tra và bật phân tích', exact: true }).click();
+    await expect(page.getByText(/Jev gặp lỗi.*Phân tích đang tắt/)).toBeVisible();
+    await expect(page.getByText('Đã bật phân tích tài liệu.', { exact: true })).toHaveCount(0);
+    expect(model.requests).toEqual([]);
     await page.getByRole('button', { name: 'Kiểm tra và bật phân tích', exact: true }).click();
     await expect(page.getByText('Đã bật phân tích tài liệu.', { exact: true })).toBeVisible();
     await expect(page.locator('#model-analysis-notice')).toHaveCount(0);
     await expect(page.locator('summary').filter({ hasText: 'Token LLM' })).toHaveText(
-      'Token LLM · 30',
+      'Token LLM · 45',
     );
     await expect(page.locator('summary').filter({ hasText: 'Token Jev' })).toHaveText(
-      'Token Jev · 0',
+      'Token Jev · không có số liệu',
     );
     await page.getByRole('link', { name: 'Quay lại tài liệu', exact: true }).click();
     await expect(panel.getByRole('status')).toContainText('Sẵn sàng phân tích');
+    const breakdown = panel.locator('details').filter({ hasText: 'Token đầu vào theo bước' });
+    await breakdown.locator('summary').click();
+    await expect(breakdown).toContainText('Phân loại nội dung · Jev');
+    await expect(breakdown).toContainText('Viết ghi chú · LLM');
+    await breakdown.locator('summary').click();
     expect(model.requests).toEqual([]);
     const resumeFirst = model.pauseExtraction();
     try {
       await panel.getByRole('button', { name: 'Phân tích', exact: true }).click();
-      await expect(panel.getByText('Đã có bản nháp từ tài liệu', { exact: true })).toBeVisible();
+      await expect(panel.getByRole('status')).toContainText('Đang viết ghi chú');
     } finally {
       resumeFirst();
     }
@@ -748,34 +786,23 @@ test('analysis publishes draft concepts with source evidence and tracks automati
         ),
       )
       .toBe(model.paragraph);
-    expect(model.requests).toEqual([sourceText]);
+    expect(model.requests).toEqual([model.paragraph]);
     const originalDocumentUrl = page.url().split('?')[0];
     const notebookUrl = page.url().split('/s/')[0];
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(notebookUrl);
+    await openNotebookContents(page);
     const contents = page.getByRole('navigation', { name: 'Nội dung sổ' });
     const notes = contents.getByRole('group', { name: 'Mục đọc', exact: true });
     const documents = contents.getByRole('group', { name: 'Tài liệu chưa phân loại', exact: true });
     await expect(documents.getByRole('link', { name: /Extraction fixture\.md/ })).toBeVisible();
     await expect(notes.getByRole('link', { name: /Extraction fixture\.md/ })).toHaveCount(0);
     await expect(documents.getByRole('button', { name: 'Giao thức', exact: true })).toHaveCount(0);
-    const sectionNotes = notes.getByRole('group', { name: 'Giao thức', exact: true });
-    const childNote = sectionNotes.getByRole('button', { name: 'MQTT', exact: true });
-    const parentFolder = notes.getByRole('button', { name: 'Giao thức', exact: true });
-    await expect(childNote).toBeHidden();
-    await expect(parentFolder.locator('.file-tree-closed')).toBeVisible();
-    await parentFolder.click();
-    await expect(parentFolder.locator('.file-tree-open')).toBeVisible();
-    const parentContent = sectionNotes.locator(':scope > .file-tree-children');
-    await expect(parentContent.locator(':scope > *')).toHaveClass([
-      /file-tree-excerpt/,
-      /file-tree-items/,
-    ]);
-    await expect(parentContent.locator(':scope > .file-tree-excerpt')).not.toBeEmpty();
-    await expect(childNote).toBeVisible();
+    await expect(notes.getByRole('button', { name: 'Giao thức', exact: true })).toHaveCount(0);
+    await expect(notes.getByRole('button', { name: 'MQTT', exact: true })).toBeVisible();
     await page.goto(`${app.origin}/#/settings?section=access`);
     await expect(page.locator('summary').filter({ hasText: 'Token LLM' })).toHaveText(
-      'Token LLM · 45',
+      'Token LLM · 60',
     );
     await expect(automatic).toBeChecked();
     await automatic.click();
@@ -798,15 +825,19 @@ test('analysis publishes draft concepts with source evidence and tracks automati
     const summaryLink = page
       .getByRole('article')
       .getByRole('link', { name: /selectable-text\.pdf/ });
-    await expect(summaryLink.getByRole('status')).toHaveText('Đang phân tích · 0/1');
+    await expect(summaryLink.getByRole('status')).toHaveText(
+      /Đang (phân nhóm các ý|viết ghi chú) · 0\/1/,
+    );
     await summaryLink.click();
     const progress = panel.getByRole('progressbar', { name: 'Tiến trình phân tích' });
     await expect(progress).toBeVisible();
     await expect(progress).toHaveAttribute('aria-valuenow', '0');
-    await expect(panel.getByRole('status')).toContainText('0/1 đoạn đã xử lý');
+    await expect(panel.getByRole('status')).toContainText('0/1 ghi chú đã kiểm tra');
     await page.goto(`${notebookUrl}/documents`);
     const sourceRow = page.getByRole('link', { name: /selectable-text\.pdf/ });
-    await expect(sourceRow.getByRole('status')).toHaveText('Đang phân tích · 0/1');
+    await expect(sourceRow.getByRole('status')).toHaveText(
+      /Đang (phân nhóm các ý|viết ghi chú) · 0\/1/,
+    );
     resume();
     await expect(sourceRow.getByRole('status')).toHaveText('Đã phân tích');
     await sourceRow.click();
@@ -816,20 +847,19 @@ test('analysis publishes draft concepts with source evidence and tracks automati
 
     await page.goto(originalDocumentUrl);
     await expect(panel.getByRole('checkbox')).toHaveCount(0);
-    await expect(panel.getByText('Jev đang bật trong Cài đặt.', { exact: false })).toBeVisible();
+    await expect(panel.getByText('Jev đang bật.', { exact: false })).toBeVisible();
     const savedConfirm = page.waitForEvent('dialog').then((dialog) => dialog.accept());
     await panel.getByRole('button', { name: 'Phân tích lại', exact: true }).click();
     await savedConfirm;
-    const draftOutline = panel.locator('.source-draft-outline');
-    await expect(draftOutline.getByText('Dàn ý nháp', { exact: true })).toBeVisible();
-    await draftOutline.getByRole('link', { name: 'Giao thức', exact: true }).click();
+    await expect(panel.getByRole('button', { name: 'Phân tích lại', exact: true })).toBeVisible();
+    await outline.getByRole('link', { name: 'MQTT', exact: true }).click();
     await expect
       .poll(() =>
         citedReader.evaluate((textarea: HTMLTextAreaElement) =>
           textarea.value.slice(textarea.selectionStart, textarea.selectionEnd),
         ),
       )
-      .toBe('Giao thức');
+      .toBe(model.paragraph);
     expect(model.requests).toHaveLength(3);
     expect(badRoutes).toEqual([]);
   } finally {
@@ -844,8 +874,65 @@ test('the production UI uses the loopback listener and keeps workspace files pri
   await page.goto(app.launchUrl);
   await expect(page.getByRole('heading', { name: 'Notebooks', exact: true })).toBeVisible();
   expect(new URL(page.url()).origin).toBe(app.origin);
+  const html = await page.request.get(app.origin);
+  expect(html.headers()['cache-control']).toBe('no-cache');
   const privatePath = join(app.root, 'workspace.sqlite').replaceAll('\\', '/');
   const denied = await page.request.get(`${app.origin}/@fs/${privatePath}`);
   expect(denied.status()).toBe(404);
   expect(await denied.text()).not.toContain('SQLite format');
+});
+
+test('a stale entry reloads once and opens Settings after a chunk is replaced', async ({
+  app,
+  page,
+}) => {
+  const oldEntry = '/assets/previous-entry.js';
+  const oldSettings = 'SettingsPage-previous.js';
+  let currentEntry = '';
+  await page.route(`${app.origin}${oldEntry}`, async (route) => {
+    const response = await route.fetch({ url: `${app.origin}${currentEntry}` });
+    const bundle = await response.text();
+    await route.fulfill({
+      response,
+      body: bundle.replaceAll(/SettingsPage-[\w-]+\.js/g, oldSettings),
+    });
+  });
+  await page.route(`${app.origin}/assets/${oldSettings}`, (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await page.route(
+    (url) => url.origin === app.origin && url.pathname === '/',
+    async (route) => {
+      const response = await route.fetch();
+      const html = await response.text();
+      const entry = html.match(/<script type="module"[^>]*src="([^"]+)"/)?.[1];
+      expect(entry).toBeTruthy();
+      currentEntry = entry!;
+      await route.fulfill({ response, body: html.replace(currentEntry, oldEntry) });
+    },
+    { times: 1 },
+  );
+  await page.goto(app.launchUrl);
+  await expect(page.getByRole('heading', { name: 'Notebooks', exact: true })).toBeVisible();
+  await expect(page.locator('script[type="module"][src]')).toHaveAttribute('src', oldEntry);
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(page.locator('script[type="module"][src]')).toHaveAttribute('src', currentEntry);
+  await expect(page).toHaveURL(/#\/settings$/);
+});
+
+test('a missing Settings chunk on the current build offers a manual reload', async ({
+  app,
+  page,
+}) => {
+  await page.goto(app.launchUrl);
+  await expect(page.getByRole('heading', { name: 'Notebooks', exact: true })).toBeVisible();
+  const settingsChunk = '**/assets/SettingsPage-*.js';
+  await page.route(settingsChunk, (route) => route.fulfill({ status: 404 }));
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings', exact: true }).click();
+  const reload = page.getByRole('button', { name: 'Reload page', exact: true });
+  await expect(reload).toBeVisible();
+  await page.unroute(settingsChunk);
+  await reload.click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 });

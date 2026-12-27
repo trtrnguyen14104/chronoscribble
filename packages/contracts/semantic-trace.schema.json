@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specs.example.invalid/ai-notebook/v2/semantic-trace.schema.json",
+  "title": "Local semantic publication trace, excluding temporary writer notes",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fingerprint", "provenance", "answers", "batches", "publication"],
+  "if": { "properties": { "provenance": { "properties": { "engine": { "const": "jev" } } } } },
+  "then": {
+    "properties": {
+      "answers": { "additionalProperties": { "$ref": "#/$defs/JevScores" } },
+      "publication": { "properties": {
+        "ruleBoundaries": false,
+        "topicDecisions": { "items": { "properties": { "answer": { "$ref": "#/$defs/JevScores" } } } }
+      } }
+    }
+  },
+  "else": {
+    "properties": {
+      "answers": { "additionalProperties": { "$ref": "#/$defs/LLMChoice" } },
+      "publication": { "properties": {
+        "topicDecisions": { "items": { "properties": { "answer": { "$ref": "#/$defs/LLMChoice" } } } }
+      } }
+    }
+  },
+  "properties": {
+    "fingerprint": { "$ref": "#/$defs/Digest" },
+    "batches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["jobId", "attempt", "requestHash"],
+        "properties": {
+          "jobId": { "$ref": "#/$defs/Id" },
+          "requestHash": { "$ref": "#/$defs/Digest" },
+          "attempt": { "enum": [1, 2] }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policyVersion", "runId", "revisionId", "engine", "provider", "model", "writer", "retrieval", "units"],
+      "properties": {
+        "policyVersion": { "const": 1 },
+        "runId": { "$ref": "#/$defs/Id" },
+        "revisionId": { "$ref": "#/$defs/Id" },
+        "engine": { "enum": ["jev", "llm"] },
+        "provider": { "$ref": "#/$defs/Provider" },
+        "model": { "type": "string", "minLength": 1 },
+        "writer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "model"],
+          "properties": {
+            "provider": { "$ref": "#/$defs/Provider" },
+            "model": { "type": "string", "minLength": 1 }
+          }
+        },
+        "retrieval": { "enum": ["embedding", "lexical"] },
+        "boundaryRuleThreshold": { "type": "number" },
+        "units": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/UnitId" },
+          "additionalProperties": { "$ref": "#/$defs/EvidenceRef" }
+        }
+      }
+    },
+    "answers": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(content:u[0-9]+|(identity|boundary):u[0-9]+:u[0-9]+|relation:u[0-9]+:u[0-9]+:(part_of|prerequisite|causes|compares_with))$"
+      },
+      "additionalProperties": { "$ref": "#/$defs/DecisionRecord" }
+    },
+    "publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jobId", "complete", "sourceDrafts", "claimCandidates", "topicDecisions"],
+      "properties": {
+        "jobId": { "$ref": "#/$defs/Id" },
+        "complete": { "type": "boolean" },
+        "sourceDrafts": { "type": "boolean" },
+        "ruleBoundaries": {
+          "type": "object",
+          "propertyNames": { "pattern": "^boundary:u[0-9]+:u[0-9]+$" },
+          "additionalProperties": { "enum": ["new_topic", "same_topic"] }
+        },
+        "claimCandidates": { "type": "array", "items": { "$ref": "#/$defs/ClaimCandidate" } },
+        "topicDecisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["topicId", "decisionId", "revisionId", "start", "end", "answer"],
+            "properties": {
+              "topicId": { "$ref": "#/$defs/Id" },
+              "decisionId": { "type": "string", "pattern": "^identity:u[0-9]+:[a-f0-9-]{36}$" },
+              "revisionId": { "$ref": "#/$defs/Id" },
+              "start": { "type": "integer", "minimum": 0 },
+              "end": { "type": "integer", "minimum": 1 },
+              "answer": { "$ref": "#/$defs/DecisionRecord" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "Digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "Provider": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "Id": { "type": "string", "format": "uuid" },
+    "UnitId": { "type": "string", "pattern": "^u[0-9]+$" },
+    "Probability": { "type": "number", "minimum": 0, "maximum": 1 },
+    "JevScores": {
+      "dependentRequired": { "choice": ["probabilities"] }
+    },
+    "LLMChoice": {
+      "properties": { "probabilities": false, "status": { "not": { "const": "low_confidence" } } }
+    },
+    "DecisionRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["accepted", "uncertain", "low_confidence", "missing", "invalid"] },
+        "choice": { "$ref": "#/$defs/Label" },
+        "probabilities": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/Label" },
+          "minProperties": 3,
+          "maxProperties": 4,
+          "additionalProperties": { "$ref": "#/$defs/Probability" }
+        },
+        "selectedProbability": { "$ref": "#/$defs/Probability" },
+        "providerConfidence": { "$ref": "#/$defs/Probability" },
+        "threshold": { "$ref": "#/$defs/Probability" },
+        "batch": { "type": "integer", "minimum": 0 }
+      },
+      "dependentRequired": {
+        "providerConfidence": ["probabilities"],
+        "selectedProbability": ["probabilities"],
+        "threshold": ["probabilities"],
+        "probabilities": ["choice", "selectedProbability", "threshold"]
+      },
+      "if": { "properties": { "status": { "enum": ["missing", "invalid"] } } },
+      "then": { "not": { "required": ["choice"] } },
+      "else": { "required": ["choice"] }
+    },
+    "Label": {
+      "enum": ["content", "noise", "uncertain", "new_topic", "same_topic", "same_idea", "different_idea",
+        "part_of_forward", "part_of_reverse", "prerequisite_forward", "prerequisite_reverse",
+        "causes_forward", "causes_reverse", "compares_with", "no_relation"]
+    },
+    "EvidenceRef": {
+      "description": "Half-open offsets in Unicode code points of the normalized source revision.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chunkId", "start", "end"],
+      "properties": {
+        "chunkId": { "$ref": "#/$defs/Id" },
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "ClaimCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targetId", "field", "unitIds", "origin", "verificationStatus"],
+      "properties": {
+        "targetId": { "$ref": "#/$defs/Id" },
+        "field": { "enum": ["title", "summary", "markdown", "relation"] },
+        "unitIds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/UnitId" } },
+        "origin": { "enum": ["extracted", "inferred"] },
+        "verificationStatus": { "const": "unverified" },
+        "decisionId": { "type": "string", "pattern": "^relation:u[0-9]+:u[0-9]+:(part_of|prerequisite|causes|compares_with)$" }
+      },
+      "if": { "properties": { "field": { "const": "relation" } } },
+      "then": { "properties": { "origin": { "const": "inferred" }, "unitIds": { "minItems": 2, "maxItems": 2 } } },
+      "else": { "properties": { "origin": { "const": "extracted" }, "decisionId": false } }
+    }
+  }
+}

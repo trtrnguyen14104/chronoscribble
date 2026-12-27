@@ -24,7 +24,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from apps.local.contracts import AppError, ROOT
 from apps.local.model_settings import OPENROUTER_CATALOG_TTL, OPENROUTER_CHAT_MODELS
-from apps.local.server import serve
+from provider_fixture import serve
 from apps.local.sources import PDF_PARSER, chunks, normalize_source, parse_file
 from apps.local.vault import seal, unseal
 from apps.local.workspace import Workspace

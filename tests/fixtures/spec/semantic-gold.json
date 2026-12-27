@@ -1,0 +1,262 @@
+[
+  {
+    "id": "vi-release-notes",
+    "lang": "vi",
+    "split": "dev",
+    "topic": "release",
+    "format": "markdown",
+    "rows": [
+      ["Nhóm chốt phát hành vào thứ Sáu.", "schedule", "launch"],
+      ["Ngày ra mắt đã thống nhất là thứ Sáu.", "schedule", "launch"],
+      ["Lan kiểm tra bản sao lưu trước khi phát hành.", "backup", "launch"],
+      ["Nhóm hỗ trợ tổng hợp phản hồi sau khi ra mắt.", "feedback", "followup"],
+      ["Worked for 15s", null, null]
+    ],
+    "edges": [["backup", "prerequisite", "schedule"]]
+  },
+  {
+    "id": "vi-release-transcript",
+    "lang": "vi",
+    "split": "dev",
+    "topic": "release",
+    "format": "text",
+    "rows": [
+      ["Chào mọi người.", null, null],
+      ["Thứ Sáu là ngày phát hành đã duyệt.", "schedule", "launch"],
+      ["Lan phụ trách kiểm tra bản sao lưu trước ngày ra mắt.", "backup", "launch"],
+      ["Người trực hỗ trợ ghi lại phản hồi.", "feedback", "followup"],
+      ["Bạn muốn mình lập thêm bảng không?", null, null]
+    ],
+    "edges": [["backup", "prerequisite", "schedule"]]
+  },
+  {
+    "id": "vi-cache-notes",
+    "lang": "vi",
+    "split": "dev",
+    "topic": "cache",
+    "format": "markdown",
+    "rows": [
+      ["Bộ nhớ đệm lưu kết quả để tái sử dụng.", "cache", "concept"],
+      ["Kết quả được giữ lại để lần sau có thể dùng lại.", "cache", "concept"],
+      ["TTL giới hạn thời gian giữ một kết quả trong bộ nhớ đệm.", "ttl", "concept"],
+      ["TTL quá dài khiến người đọc thấy dữ liệu cũ.", "stale", "risk"]
+    ],
+    "edges": [
+      ["ttl", "part_of", "cache"],
+      ["ttl", "causes", "stale"]
+    ]
+  },
+  {
+    "id": "vi-cache-story",
+    "lang": "vi",
+    "split": "dev",
+    "topic": "cache",
+    "format": "text",
+    "rows": [
+      ["Máy chủ lưu kết quả để trả lại nhanh ở lần hỏi sau.", "cache", "concept"],
+      ["TTL ấn định lúc một bản ghi đệm hết hạn.", "ttl", "concept"],
+      ["Thời hạn của bản ghi cũng được gọi là TTL.", "ttl", "concept"],
+      ["Nếu TTL quá dài thì khách hàng vẫn thấy giá cũ.", "stale", "risk"]
+    ],
+    "edges": [
+      ["ttl", "part_of", "cache"],
+      ["ttl", "causes", "stale"]
+    ]
+  },
+  {
+    "id": "en-water-meeting",
+    "lang": "en",
+    "split": "dev",
+    "topic": "water",
+    "format": "text",
+    "rows": [
+      ["The team approved closing the inlet at noon.", "isolate", "repair"],
+      ["Everyone agreed to close the inlet at twelve.", "isolate", "repair"],
+      ["Close the inlet before changing the valve.", "replace", "repair"],
+      ["The notice must name the affected streets.", "notices", "communication"],
+      ["Thanks for joining.", null, null]
+    ],
+    "edges": [["isolate", "prerequisite", "replace"]]
+  },
+  {
+    "id": "en-water-notice",
+    "lang": "en",
+    "split": "dev",
+    "topic": "water",
+    "format": "markdown",
+    "rows": [
+      ["The inlet will be isolated at noon.", "isolate", "repair"],
+      ["Isolation is scheduled for twelve o’clock.", "isolate", "repair"],
+      ["Valve replacement starts after the inlet has been closed.", "replace", "repair"],
+      ["Customer notices list the streets affected by the outage.", "notices", "communication"]
+    ],
+    "edges": [["isolate", "prerequisite", "replace"]]
+  },
+  {
+    "id": "en-lab-protocol",
+    "lang": "en",
+    "split": "dev",
+    "topic": "light",
+    "format": "text",
+    "rows": [
+      ["A reference plate is needed before checking the optical sensor.", "reference", "setup"],
+      ["Use a reference plate to establish the starting reading.", "reference", "setup"],
+      ["The sensor check follows the reference reading.", "calibrate", "setup"],
+      ["A shadow causes the sensor reading to fall.", "shadow", "observations"]
+    ],
+    "edges": [["reference", "prerequisite", "calibrate"]]
+  },
+  {
+    "id": "en-lab-handout",
+    "lang": "en",
+    "split": "dev",
+    "topic": "light",
+    "format": "pdf",
+    "rows": [
+      ["Use the reference plate to obtain an initial reading.", "reference", "setup"],
+      ["The plate reading is required before the sensor check.", "calibrate", "setup"],
+      ["The sensor check uses the plate reading first.", "calibrate", "setup"],
+      ["Shadows lower the observed sensor reading.", "shadow", "observations"]
+    ],
+    "edges": [["reference", "prerequisite", "calibrate"]]
+  },
+  {
+    "id": "vi-library-minutes",
+    "lang": "vi",
+    "split": "holdout",
+    "topic": "library",
+    "format": "markdown",
+    "rows": [
+      ["Buổi đọc sách được dời sang chiều Chủ nhật.", "schedule", "meeting"],
+      ["Chiều Chủ nhật là giờ mới của buổi đọc sách.", "schedule", "meeting"],
+      ["Tú xác nhận phòng trước khi gửi thư mời.", "room", "meeting"],
+      ["Thư mời nêu thời gian và địa điểm.", "invite", "meeting"],
+      ["Kinh phí năm tới sẽ được bàn riêng.", "budget", "budget"],
+      ["Worked for 15s", null, null]
+    ],
+    "edges": [["room", "prerequisite", "invite"]]
+  },
+  {
+    "id": "vi-library-message",
+    "lang": "vi",
+    "split": "holdout",
+    "topic": "library",
+    "format": "text",
+    "rows": [
+      ["Lịch đọc sách mới là chiều Chủ nhật.", "schedule", "meeting"],
+      ["Tú giữ phòng trước khi gửi lời mời.", "room", "meeting"],
+      ["Nhóm phải xác nhận phòng trước khi phát thư mời.", "room", "meeting"],
+      ["Lời mời cần ghi phòng họp và giờ bắt đầu.", "invite", "meeting"],
+      ["Cảm ơn bạn đã đọc.", null, null]
+    ],
+    "edges": [["room", "prerequisite", "invite"]]
+  },
+  {
+    "id": "vi-search-notes",
+    "lang": "vi",
+    "split": "holdout",
+    "topic": "search",
+    "format": "markdown",
+    "rows": [
+      ["Tìm theo từ khóa ưu tiên từ xuất hiện đúng trong văn bản.", "lexical", "methods"],
+      [
+        "Tìm theo từ khóa khớp chuỗi và người quản trị cập nhật chỉ mục mỗi tối.",
+        "lexical",
+        "methods",
+        1
+      ],
+      ["Tìm ngữ nghĩa đối chiếu ý nghĩa của truy vấn.", "semantic", "methods"],
+      [
+        "So với tìm ngữ nghĩa, tìm theo từ khóa hợp với mã sản phẩm chính xác.",
+        "comparison",
+        "methods"
+      ],
+      ["Phản hồi của người dùng được xem ở tuần sau.", "feedback", "evaluation"]
+    ],
+    "edges": [["lexical", "compares_with", "semantic"]]
+  },
+  {
+    "id": "vi-search-transcript",
+    "lang": "vi",
+    "split": "holdout",
+    "topic": "search",
+    "format": "text",
+    "rows": [
+      ["Tìm đúng mã hàng dựa vào khớp từ khóa.", "lexical", "methods"],
+      ["Truy vấn về nghĩa tương đương dùng tìm ngữ nghĩa.", "semantic", "methods"],
+      ["Một câu diễn đạt khác có thể khớp qua tìm ngữ nghĩa.", "semantic", "methods"],
+      ["Hai cách tìm được đối chiếu theo khả năng tìm đúng mã hàng.", "comparison", "methods"],
+      ["Điểm hài lòng được đo riêng.", "feedback", "evaluation"]
+    ],
+    "edges": [["lexical", "compares_with", "semantic"]]
+  },
+  {
+    "id": "en-restore-log",
+    "lang": "en",
+    "split": "holdout",
+    "topic": "restore",
+    "format": "text",
+    "rows": [
+      ["The backup checksum must be verified before restoring.", "verify", "procedure"],
+      ["A checksum check is required before a restore.", "verify", "procedure"],
+      ["Restore starts only after backup verification.", "restore", "procedure"],
+      ["A missing archive causes the restore to fail.", "failure", "risk"],
+      ["Let me know if you want a checklist.", null, null]
+    ],
+    "edges": [["verify", "prerequisite", "restore"]]
+  },
+  {
+    "id": "en-restore-handout",
+    "lang": "en",
+    "split": "holdout",
+    "topic": "restore",
+    "format": "pdf",
+    "rows": [
+      ["Verify the backup checksum first.", "verify", "procedure"],
+      ["Check the checksum before starting the restore.", "verify", "procedure"],
+      ["The restore can start once the checksum validates.", "restore", "procedure"],
+      ["Without an archive, restoring fails.", "failure", "risk"]
+    ],
+    "edges": [["verify", "prerequisite", "restore"]]
+  },
+  {
+    "id": "en-protocol-study",
+    "lang": "en",
+    "split": "holdout",
+    "topic": "messaging",
+    "format": "markdown",
+    "rows": [
+      ["A broker routes a message to its subscribers.", "broker", "protocol"],
+      ["The broker forwards publications to interested subscribers.", "broker", "protocol"],
+      ["A subscription filter is part of the broker routing process.", "filter", "protocol"],
+      ["A narrow filter reduces unnecessary delivery.", "delivery", "performance"],
+      ["The test dataset has ten synthetic clients.", "dataset", "evaluation"]
+    ],
+    "edges": [
+      ["filter", "part_of", "broker"],
+      ["filter", "causes", "delivery"]
+    ]
+  },
+  {
+    "id": "en-protocol-chat",
+    "lang": "en",
+    "split": "holdout",
+    "topic": "messaging",
+    "format": "text",
+    "rows": [
+      ["A broker sends publications to matching subscribers.", "broker", "protocol"],
+      ["Subscribers obtain publications through the broker.", "broker", "protocol"],
+      ["The broker uses a subscription filter as part of routing.", "filter", "protocol"],
+      [
+        "A narrow filter causes fewer irrelevant messages to be delivered.",
+        "delivery",
+        "performance"
+      ],
+      ["Would you like another example?", null, null]
+    ],
+    "edges": [
+      ["filter", "part_of", "broker"],
+      ["filter", "causes", "delivery"]
+    ]
+  }
+]

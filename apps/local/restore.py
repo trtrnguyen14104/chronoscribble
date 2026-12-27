@@ -17,7 +17,7 @@ from markdown_it import MarkdownIt
 
 from .backup import ASSETS, LIMITS, asset_path
 from .contracts import Api, AppError, Reply, compact, new_id, read_contract, require, stamp
-from .migrations import SCHEMA, migrate, schema_generation
+from .migrations import SCHEMA, migrate, schema_generation, validate_ownership
 from .model_settings import endpoint
 from .sources import finish_file_work, sha256
 
@@ -129,12 +129,17 @@ def validate_database(path, manifest, api):
         db.execute("PRAGMA foreign_keys=ON")
         schema_generation(db)
         tables = {row["name"] for row in db.execute(SCHEMA)}
+        if "semantic_embeddings" in tables:
+            require(not db.execute("SELECT 1 FROM semantic_embeddings LIMIT 1").fetchone(), 422,
+                    "INVALID_BACKUP", "Portable backups cannot contain cached embeddings.")
         version = db.execute("SELECT value FROM app_meta WHERE key='schema_version'").fetchone()
         require(version and version[0] == "2" and db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
                 and not db.execute("PRAGMA foreign_key_check").fetchone(), 422,
                 "INVALID_DATABASE", "Backup database integrity or foreign keys failed.")
+        validate_ownership(db)
         require(not db.execute("SELECT 1 FROM app_meta WHERE key IN "
-                               "('active_service','model_verified_revision','classifier_connection','model_auto_import_revision') "
+                               "('active_service','model_verified_revision','classifier_verified_revision',"
+                               "'classifier_connection','model_auto_import_revision') "
                                "OR key GLOB 'pending_delete/*'").fetchone()
                 and not db.execute("SELECT 1 FROM idempotency_receipts").fetchone()
                 and not db.execute("SELECT 1 FROM restore_stages").fetchone(), 422,

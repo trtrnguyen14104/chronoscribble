@@ -11,6 +11,7 @@ from pathlib import Path
 from aiohttp import web
 
 from .contracts import CONTRACTS, DEFAULTS, AppError, Reply, compact, new_id, renderer_font, require, stamp
+from .migrations import validate_ownership
 from .sources import finish_file_work, sha256
 
 LIMITS = DEFAULTS["portableBackup"]
@@ -49,8 +50,14 @@ def snapshot(root, target):
     with closing(sqlite3.connect(source_path, uri=True)) as source:
         with closing(sqlite3.connect(target)) as copy:
             source.backup(copy)
+            require(not copy.execute("PRAGMA foreign_key_check").fetchone(), 422,
+                    "INVALID_DATABASE", "The workspace snapshot failed its foreign key check.")
+            validate_ownership(copy)
+            if copy.execute("SELECT 1 FROM sqlite_schema WHERE name='semantic_embeddings'").fetchone():
+                copy.execute("DELETE FROM semantic_embeddings")
             copy.executescript("""
-                DELETE FROM app_meta WHERE key IN ('active_service','model_verified_revision','classifier_connection','model_auto_import_revision');
+                DELETE FROM app_meta WHERE key IN ('active_service','model_verified_revision','classifier_verified_revision',
+                                                   'classifier_connection','model_auto_import_revision');
                 DELETE FROM app_meta WHERE key GLOB 'pending_delete/*';
                 DELETE FROM idempotency_receipts;
                 DELETE FROM managed_artifacts;

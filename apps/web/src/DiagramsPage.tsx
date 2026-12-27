@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { all, api, type Concept, type Source, type Topic, type Job } from './api';
 import { EvidenceView } from './ConceptKnowledge';
+import { Modal } from './Modal';
+import { CoverArt } from './Library';
 import { Icon } from './Icon';
+import { conceptName } from './i18n';
 
 export function DiagramsPage({
   npath,
@@ -21,6 +24,7 @@ export function DiagramsPage({
   concepts: Concept[];
 }) {
   const c = (vi: string, en: string) => (lang === 'vi' ? vi : en);
+  const [dialog, setDialog] = useState<'create' | 'export'>();
   const [items, setItems] = useState<any[]>([]),
     [diagram, setDiagram] = useState<any>(),
     [versions, setVersions] = useState<any[]>([]),
@@ -89,8 +93,7 @@ export function DiagramsPage({
       });
     return () => controller.abort();
   }, [path, diagramId, tick]);
-  const title = (concept: Concept) =>
-    concept.names[lang as 'vi' | 'en'] ?? concept.names.vi ?? concept.names.en;
+  const title = (concept: Concept) => conceptName(concept, lang);
   const node = scene?.nodes.find((item: any) => item.id === selected),
     edge = scene?.edges.find((item: any) => item.id === selected);
   const editable = version?.id === diagram?.currentVersionId;
@@ -105,17 +108,29 @@ export function DiagramsPage({
     <>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">KNOWLEDGE IN VIEW</p>
-          <h1>{c('Sơ đồ', 'Diagrams')}</h1>
-          <p>
-            {c(
-              'Tạo từ tri thức đã lưu. Nhãn và bằng chứng đóng băng theo từng phiên bản; không gọi AI khi dựng hoặc xuất.',
-              'Build from saved knowledge. Labels and evidence are frozen per version; rendering and export do not call AI.',
-            )}
-          </p>
+          <h1>{diagram?.name ?? c('Sơ đồ', 'Diagrams')}</h1>
+          {!diagramId && (
+            <p>
+              {c(
+                'Tạo sơ đồ từ đồ thị và lưu từng phiên bản riêng.',
+                'Create a view of your graph and save each revision separately.',
+              )}
+            </p>
+          )}
         </div>
+        {diagramId ? (
+          <button className="primary" disabled={!version} onClick={() => setDialog('export')}>
+            <Icon name="download" size={18} />
+            {c('Xuất', 'Export')}
+          </button>
+        ) : (
+          <button className="ink-button" onClick={() => setDialog('create')}>
+            <Icon name="add" size={18} />
+            {c('Tạo sơ đồ', 'Create diagram')}
+          </button>
+        )}
       </div>
-      {error && (
+      {error && !dialog && (
         <p className="notice error" role="alert">
           {error}
         </p>
@@ -123,163 +138,196 @@ export function DiagramsPage({
       {loading && <p role="status">{c('Đang tải…', 'Loading…')}</p>}
       {!diagramId && (
         <>
-          <form
-            className="panel extraction-card split-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void run(async () => {
-                let scope: any;
-                if (scopeKind === 'topic')
-                  scope = { kind: 'topic', topicId, includeDescendants: descendants };
-                else if (scopeKind === 'selection') {
-                  const relations = await all<any>(npath + '/relations');
-                  scope = {
-                    kind: 'selection',
-                    conceptIds: ids,
-                    relationIds: relations
-                      .filter(
-                        (relation) =>
-                          ids.includes(relation.fromConceptId) &&
-                          ids.includes(relation.toConceptId),
-                      )
-                      .map((relation) => relation.id),
-                  };
-                } else
-                  scope =
-                    ids.length === 1
-                      ? { kind: 'source', sourceId: ids[0] }
-                      : { kind: 'sources', sourceIds: ids };
-                const notebook = await api<{ graphRevision: number }>(npath);
-                const result = await api<any>(path, {
-                  method: 'POST',
-                  body: {
-                    name: name.trim(),
-                    scope,
-                    template,
-                    displayLang,
-                    inputGraphRevision: notebook.graphRevision,
-                  },
-                });
-                location.hash = `${root}/diagrams/${result.diagram.id}`;
-              });
-            }}
-          >
-            <h2>{c('Tạo sơ đồ theo yêu cầu', 'Create a diagram')}</h2>
-            <label>
-              {c('Tên sơ đồ', 'Diagram name')}
-              <input
-                required
-                maxLength={200}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-            <label>
-              {c('Phạm vi', 'Scope')}
-              <select
-                value={scopeKind}
-                onChange={(event) => {
-                  setScopeKind(event.target.value);
-                  setIds([]);
+          {dialog === 'create' && (
+            <Modal
+              wide
+              title={c('Tạo sơ đồ', 'Create diagram')}
+              onClose={() => {
+                if (!busy) setDialog(undefined);
+              }}
+            >
+              <form
+                className="diagram-form split-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void run(async () => {
+                    let scope: any;
+                    if (scopeKind === 'topic')
+                      scope = { kind: 'topic', topicId, includeDescendants: descendants };
+                    else if (scopeKind === 'selection') {
+                      const relations = await all<any>(npath + '/relations');
+                      scope = {
+                        kind: 'selection',
+                        conceptIds: ids,
+                        relationIds: relations
+                          .filter(
+                            (relation) =>
+                              ids.includes(relation.fromConceptId) &&
+                              ids.includes(relation.toConceptId),
+                          )
+                          .map((relation) => relation.id),
+                      };
+                    } else
+                      scope =
+                        ids.length === 1
+                          ? { kind: 'source', sourceId: ids[0] }
+                          : { kind: 'sources', sourceIds: ids };
+                    const notebook = await api<{ graphRevision: number }>(npath);
+                    const result = await api<any>(path, {
+                      method: 'POST',
+                      body: {
+                        name: name.trim(),
+                        scope,
+                        template,
+                        displayLang,
+                        inputGraphRevision: notebook.graphRevision,
+                      },
+                    });
+                    location.hash = `${root}/diagrams/${result.diagram.id}`;
+                  });
                 }}
               >
-                <option value="sources">
-                  {c('Một hoặc nhiều tài liệu', 'One or more sources')}
-                </option>
-                <option value="topic">{c('Chủ đề', 'Topic')}</option>
-                <option value="selection">
-                  {c('Chọn khái niệm và quan hệ giữa chúng', 'Select concepts and their relations')}
-                </option>
-              </select>
-            </label>
-            {scopeKind === 'topic' ? (
-              <>
                 <label>
-                  {c('Chủ đề nguồn', 'Source topic')}
-                  <select
+                  {c('Tên sơ đồ', 'Diagram name')}
+                  <input
                     required
-                    value={topicId}
-                    onChange={(event) => setTopicId(event.target.value)}
+                    maxLength={200}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </label>
+                <label>
+                  {c('Phạm vi', 'Scope')}
+                  <select
+                    value={scopeKind}
+                    onChange={(event) => {
+                      setScopeKind(event.target.value);
+                      setIds([]);
+                    }}
                   >
-                    <option value="">{c('Chọn chủ đề', 'Choose topic')}</option>
-                    {topics.map((topic) => (
-                      <option key={topic.id} value={topic.id}>
-                        {topic.name}
-                      </option>
-                    ))}
+                    <option value="sources">
+                      {c('Một hoặc nhiều tài liệu', 'One or more sources')}
+                    </option>
+                    <option value="topic">{c('Chủ đề', 'Topic')}</option>
+                    <option value="selection">
+                      {c(
+                        'Chọn khái niệm và quan hệ giữa chúng',
+                        'Select concepts and their relations',
+                      )}
+                    </option>
                   </select>
                 </label>
-                <label className="checkbox-line">
-                  <input
-                    type="checkbox"
-                    checked={descendants}
-                    onChange={(event) => setDescendants(event.target.checked)}
-                  />
-                  {c('Bao gồm chủ đề con', 'Include descendant topics')}
+                {scopeKind === 'topic' ? (
+                  <>
+                    <label>
+                      {c('Chủ đề nguồn', 'Source topic')}
+                      <select
+                        required
+                        value={topicId}
+                        onChange={(event) => setTopicId(event.target.value)}
+                      >
+                        <option value="">{c('Chọn chủ đề', 'Choose topic')}</option>
+                        {topics.map((topic) => (
+                          <option key={topic.id} value={topic.id}>
+                            {topic.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={descendants}
+                        onChange={(event) => setDescendants(event.target.checked)}
+                      />
+                      {c('Bao gồm chủ đề con', 'Include descendant topics')}
+                    </label>
+                  </>
+                ) : (
+                  <fieldset>
+                    <legend>{c('Chọn đầu vào', 'Choose inputs')}</legend>
+                    {(scopeKind === 'selection' ? concepts : sources).map((item) => (
+                      <label className="checkbox-line" key={item.id}>
+                        <input
+                          type="checkbox"
+                          checked={ids.includes(item.id)}
+                          onChange={(event) =>
+                            setIds(
+                              event.target.checked
+                                ? [...ids, item.id]
+                                : ids.filter((id) => id !== item.id),
+                            )
+                          }
+                        />
+                        {'title' in item ? item.title : title(item)}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+                <label>
+                  {c('Kiểu trình bày', 'Template')}
+                  <select value={template} onChange={(event) => setTemplate(event.target.value)}>
+                    <option value="concept_map">{c('Bản đồ khái niệm', 'Concept map')}</option>
+                    <option value="process">
+                      {c('Luồng có quan hệ nguồn', 'Source-supported flow')}
+                    </option>
+                    <option value="comparison">
+                      {c('Đối chiếu giải thích trong nguồn', 'Compare source explanations')}
+                    </option>
+                  </select>
                 </label>
-              </>
-            ) : (
-              <fieldset>
-                <legend>{c('Chọn đầu vào', 'Choose inputs')}</legend>
-                {(scopeKind === 'selection' ? concepts : sources).map((item) => (
-                  <label className="checkbox-line" key={item.id}>
-                    <input
-                      type="checkbox"
-                      checked={ids.includes(item.id)}
-                      onChange={(event) =>
-                        setIds(
-                          event.target.checked
-                            ? [...ids, item.id]
-                            : ids.filter((id) => id !== item.id),
-                        )
-                      }
-                    />
-                    {'title' in item ? item.title : title(item)}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            <label>
-              {c('Kiểu trình bày', 'Template')}
-              <select value={template} onChange={(event) => setTemplate(event.target.value)}>
-                <option value="concept_map">{c('Bản đồ khái niệm', 'Concept map')}</option>
-                <option value="process">
-                  {c('Luồng có quan hệ nguồn', 'Source-supported flow')}
-                </option>
-                <option value="comparison">
-                  {c('Đối chiếu giải thích trong nguồn', 'Compare source explanations')}
-                </option>
-              </select>
-            </label>
-            <p>
-              {c(
-                'Mẫu luồng giữ chiều quan hệ, không suy diễn thứ tự thời gian. Mẫu đối chiếu chỉ đặt giải thích sẵn có cạnh nhau; không tự thêm thuộc tính. Nguồn chưa phân tích sẽ chặn tạo thay vì bị bỏ qua.',
-                'Flow preserves relation direction without inferring chronology. Comparison places existing explanations side by side without inventing attributes. Unanalyzed sources block creation rather than being omitted.',
-              )}
-            </p>
-            <label>
-              {c('Ngôn ngữ hiển thị', 'Display language')}
-              <select value={displayLang} onChange={(event) => setDisplayLang(event.target.value)}>
-                <option value="vi">Tiếng Việt</option>
-                <option value="en">English</option>
-              </select>
-            </label>
-            <button
-              className="primary"
-              disabled={busy || !name.trim() || (scopeKind === 'topic' ? !topicId : !ids.length)}
-            >
-              {c('Tạo sơ đồ', 'Create diagram')}
-            </button>
-          </form>
-          <div className="knowledge-history">
-            {items.map((item) => (
+                <p>
+                  {c(
+                    'Mẫu luồng giữ chiều quan hệ, không suy diễn thứ tự thời gian. Mẫu đối chiếu chỉ đặt giải thích sẵn có cạnh nhau; không tự thêm thuộc tính. Nguồn chưa phân tích sẽ chặn tạo thay vì bị bỏ qua.',
+                    'Flow preserves relation direction without inferring chronology. Comparison places existing explanations side by side without inventing attributes. Unanalyzed sources block creation rather than being omitted.',
+                  )}
+                </p>
+                <label>
+                  {c('Ngôn ngữ hiển thị', 'Display language')}
+                  <select
+                    value={displayLang}
+                    onChange={(event) => setDisplayLang(event.target.value)}
+                  >
+                    <option value="vi">Tiếng Việt</option>
+                    <option value="en">English</option>
+                  </select>
+                </label>
+                <button
+                  className="primary"
+                  disabled={
+                    busy || !name.trim() || (scopeKind === 'topic' ? !topicId : !ids.length)
+                  }
+                >
+                  {c('Tạo sơ đồ', 'Create diagram')}
+                </button>
+                {error && (
+                  <p role="alert" className="notice error">
+                    {error}
+                  </p>
+                )}
+              </form>
+            </Modal>
+          )}
+          <div className="book-grid">
+            {items.map((item, i) => (
               <a
-                className="panel extraction-card"
+                className="book-card diagram-card"
                 key={item.id}
                 href={`#${root}/diagrams/${item.id}`}
               >
-                <h2>{item.name}</h2>
-                <p>{item.status}</p>
+                <div
+                  className="book-cover"
+                  style={{ background: ['#d5f6fa', '#ffebb9', '#f4dffa'][i % 3] }}
+                >
+                  <CoverArt index={i % 3} />
+                </div>
+                <div className="book-info">
+                  <div>
+                    <h2>{item.name}</h2>
+                    <p>{item.status}</p>
+                  </div>
+                  <Icon name="arrow-up-right" size={19} />
+                </div>
               </a>
             ))}
             {!loading && !items.length && (
@@ -349,33 +397,55 @@ export function DiagramsPage({
                 ))}
               </select>
             </label>
-            {(['svg', 'png'] as const).map((format) => (
-              <button
-                className="secondary"
-                key={format}
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    const job = await api<Job>(`${path}/${diagramId}/exports`, {
-                      method: 'POST',
-                      body: {
-                        diagramVersionId: version.id,
-                        format,
-                        scale: format === 'png' ? 2 : 1,
-                        background: 'white',
-                      },
-                    });
-                    const result = await api<any>(`/jobs/${job.id}/result`);
-                    const link = document.createElement('a');
-                    link.href = `/api/v1/artifacts/${result.artifact.id}/content`;
-                    link.download = `${diagram.name}.${format}`;
-                    link.click();
-                  })
-                }
+            {dialog === 'export' && (
+              <Modal
+                wide
+                title={c('Xuất sơ đồ', 'Export diagram')}
+                onClose={() => {
+                  if (!busy) setDialog(undefined);
+                }}
               >
-                {c('Xuất', 'Export')} {format.toUpperCase()}
-              </button>
-            ))}
+                <p>
+                  {diagram.name} · v{version.version}
+                </p>
+                {image && <img className="diagram-preview" src={image} alt={diagram.name} />}
+                {error && (
+                  <p role="alert" className="notice error">
+                    {error}
+                  </p>
+                )}
+                <div className="dialog-actions">
+                  {(['svg', 'png'] as const).map((format) => (
+                    <button
+                      className="secondary"
+                      key={format}
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          const job = await api<Job>(`${path}/${diagramId}/exports`, {
+                            method: 'POST',
+                            body: {
+                              diagramVersionId: version.id,
+                              format,
+                              scale: format === 'png' ? 2 : 1,
+                              background: 'white',
+                            },
+                          });
+                          const result = await api<any>(`/jobs/${job.id}/result`);
+                          const link = document.createElement('a');
+                          link.href = `/api/v1/artifacts/${result.artifact.id}/content`;
+                          link.download = `${diagram.name}.${format}`;
+                          link.click();
+                          setDialog(undefined);
+                        })
+                      }
+                    >
+                      {c('Xuất', 'Export')} {format.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </Modal>
+            )}
             <button
               className="secondary"
               disabled={busy || !editable}
