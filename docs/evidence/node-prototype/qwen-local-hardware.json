@@ -9,7 +9,6 @@
     "adapterRamBytes": 4293918720,
     "source": "Win32_VideoController; CUDA device verified by Ollama server log"
   },
-  "modelStore": "D:/Ollama/models",
   "ollamaVersion": "0.40.16",
   "residentModels": [
     {
@@ -27,7 +26,6 @@
         "parameter_size": "9.0B",
         "quantization_level": "Q4_K_M"
       },
-      "expires_at": "2026-11-10T20:08:40.2399087+07:00",
       "size_vram": 1683803339,
       "context_length": 8192,
       "runner": "llamacpp"
